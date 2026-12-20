@@ -64,6 +64,8 @@ export const getPublicAnnouncementPage = (page = 1, limit = 20, search = "") =>
   );
 export const getActiveAnnouncements = (page = 1, limit = 20) =>
   publicList<Announcement>(`/public/announcements/active?page=${page}&limit=${limit}`);
+export const getActiveAnnouncementPage = (page = 1, limit = 20) =>
+  publicPage<Announcement>(`/public/announcements/active?page=${page}&limit=${limit}`);
 export const getPublicAnnouncement = (slug: string) =>
   publicGet<Announcement>(`/public/announcements/${encodeURIComponent(slug)}`);
 export const getPublicGallery = (page = 1, limit = 20) =>
@@ -82,7 +84,7 @@ export type ActivePublicRegistration = {
   division_name: string | null;
   open_at: string;
   close_at: string;
-  public_status: "OPEN";
+  public_status: "OPEN" | "UPCOMING" | "CLOSED";
 };
 
 export type LogoShape = "original" | "rounded" | "circle";
@@ -95,9 +97,15 @@ export type SocialLinkSetting = {
   active: boolean;
 };
 
+export type HeroSlideSetting = { image_url: string; client_id?: string };
+
 // Opening/closing windows are time-dependent; always ask the API for the current UTC state.
 export const getActivePublicRegistrations = (limit = 6) =>
   publicList<ActivePublicRegistration>(`/public/registrations?status=OPEN&page=1&limit=${limit}`);
+export const getActivePublicRegistrationPage = (page = 1, limit = 20) =>
+  publicPage<ActivePublicRegistration>(`/public/registrations?status=OPEN&page=${page}&limit=${limit}`);
+export const getPublicRegistrationPage = (page = 1, limit = 20) =>
+  publicPage<ActivePublicRegistration>(`/public/registrations?page=${page}&limit=${limit}`);
 
 export type PublicLandingSettings = {
   hero_headline: string;
@@ -107,6 +115,7 @@ export type PublicLandingSettings = {
   hero_secondary_cta_label: string | null;
   hero_secondary_cta_url: string | null;
   hero_image_url: string | null;
+  hero_slides: HeroSlideSetting[];
   navbar_logo_url: string | null;
   brand_logo_shape: LogoShape;
   brand_logo_fit: LogoFit;

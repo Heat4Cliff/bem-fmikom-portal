@@ -166,7 +166,7 @@ func LoadFrom(lookup func(string) string) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	refreshTTL, err := parseDuration("AUTH_REFRESH_TOKEN_TTL", "168h", time.Hour)
+	refreshTTL, err := parseDuration("AUTH_REFRESH_TOKEN_TTL", "1h", time.Hour)
 	if err != nil {
 		return Config{}, err
 	}

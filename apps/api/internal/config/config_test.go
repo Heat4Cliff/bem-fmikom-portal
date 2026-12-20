@@ -31,13 +31,13 @@ func TestLoadUsesSecureDevelopmentDefaults(t *testing.T) {
 	if got.BcryptCost != 12 || len(got.FrontendOrigins) != 1 || got.LoginLimitCount != 5 || got.RefreshLimitCount != 30 || got.RefreshLimitWindow.String() != "1m0s" || got.AspirationLimitCount != 5 || got.AspirationLimitWindow.String() != "15m0s" || got.RegistrationLimitCount != 5 || got.RegistrationLimitWindow.String() != "30m0s" {
 		t.Fatalf("unexpected auth defaults: %+v", got)
 	}
-	if got.DocumentStoragePath != "..\\..\\var\\private\\documents" || got.DocumentMaxUploadBytes != 10<<20 {
+	if got.DocumentStoragePath != filepath.Join("..", "..", "var", "private", "documents") || got.DocumentMaxUploadBytes != 10<<20 {
 		t.Fatalf("unexpected document defaults: %+v", got)
 	}
-	if got.MediaStoragePath != "..\\..\\var\\media" || got.MediaMaxUploadBytes != 5<<20 {
+	if got.MediaStoragePath != filepath.Join("..", "..", "var", "media") || got.MediaMaxUploadBytes != 5<<20 {
 		t.Fatalf("unexpected public media defaults: %+v", got)
 	}
-	if got.RegistrationStoragePath != "..\\..\\var\\private\\registration-attachments" || got.RegistrationImageMaxUploadBytes != 5<<20 {
+	if got.RegistrationStoragePath != filepath.Join("..", "..", "var", "private", "registration-attachments") || got.RegistrationImageMaxUploadBytes != 5<<20 {
 		t.Fatalf("unexpected registration attachment defaults: %+v", got)
 	}
 }

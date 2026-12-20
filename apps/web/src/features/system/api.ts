@@ -34,6 +34,29 @@ export type DashboardSummary = {
   documents: { total: number };
   announcements: { total: number };
 };
+export type DashboardDailyPoint = {
+  date: string;
+  page_views: number;
+  unique_visitors: number;
+  aspirations: number;
+  registrations: number;
+  security_events: number;
+};
+export type DashboardAnalytics = {
+  days: number;
+  start_date: string;
+  end_date: string;
+  totals: {
+    page_views: number;
+    unique_visitors: number;
+    aspirations: number;
+    registrations: number;
+    security_events: number;
+  };
+  series: DashboardDailyPoint[];
+  top_pages: { path_group: string; views: number }[];
+  security_visible: boolean;
+};
 export type Filters = Record<string, string | number | undefined>;
 function query(filters: Filters) {
   const p = new URLSearchParams();
@@ -43,6 +66,14 @@ function query(filters: Filters) {
 }
 export const getSettings = () => apiRequest<LandingSettings>("/admin/settings");
 export const getDashboard = () => apiRequest<DashboardSummary>("/admin/dashboard");
+export const getDashboardAnalytics = (days: 7 | 14 | 30 = 14) =>
+  apiRequest<DashboardAnalytics>(`/admin/dashboard/analytics?days=${days}`);
+export const recordPublicPageView = (path: string) =>
+  apiRequest<null>("/public/analytics/pageview", {
+    method: "POST",
+    body: { path },
+    retryOnUnauthorized: false,
+  });
 export const saveSettings = (value: LandingSettings) =>
   apiRequest<LandingSettings>("/admin/settings", { method: "PATCH", body: value });
 export async function getUsers(filters: Filters) {

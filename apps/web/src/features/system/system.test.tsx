@@ -4,12 +4,13 @@ import { LandingSettingsAdmin } from "./settings-admin";
 import { ActivityAdmin } from "./activity-admin";
 import { DashboardAdmin } from "./dashboard-admin";
 
-const { authState, getSettings, saveSettings, getActivities, getDashboard } = vi.hoisted(() => ({
+const { authState, getSettings, saveSettings, getActivities, getDashboard, getDashboardAnalytics } = vi.hoisted(() => ({
   authState: { user: null as { id: number; role: string } | null },
   getSettings: vi.fn(),
   saveSettings: vi.fn(),
   getActivities: vi.fn(),
   getDashboard: vi.fn(),
+  getDashboardAnalytics: vi.fn(),
 }));
 
 vi.mock("@/lib/auth/auth-provider", () => ({ useAuth: () => ({ user: authState.user }) }));
@@ -18,6 +19,7 @@ vi.mock("./api", () => ({
   saveSettings,
   getActivities,
   getDashboard,
+  getDashboardAnalytics,
   getActivity: vi.fn(),
 }));
 
@@ -34,6 +36,7 @@ const settings = {
   hero_secondary_cta_label: null,
   hero_secondary_cta_url: null,
   hero_image_url: null,
+  hero_slides: [],
   navbar_logo_url: null,
   brand_logo_shape: "original",
   brand_logo_fit: "contain",
@@ -74,13 +77,26 @@ describe("system management screens", () => {
       documents: { total: 6 },
       announcements: { total: 1 },
     });
+    getDashboardAnalytics.mockResolvedValue({
+      days: 14,
+      start_date: "2026-10-01",
+      end_date: "2026-10-14",
+      totals: { page_views: 42, unique_visitors: 18, aspirations: 3, registrations: 5, security_events: 0 },
+      series: [
+        { date: "2026-10-01", page_views: 10, unique_visitors: 5, aspirations: 1, registrations: 2, security_events: 0 },
+        { date: "2026-10-14", page_views: 32, unique_visitors: 13, aspirations: 2, registrations: 3, security_events: 0 },
+      ],
+      top_pages: [{ path_group: "home", views: 42 }],
+      security_visible: false,
+    });
     render(<DashboardAdmin />);
 
     expect(await screen.findByText("Ringkasan operasional · Divisi Kominfo")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Buka modul Pendaftaran aktif/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Buka modul Aspirasi masuk/ })).toBeInTheDocument();
     expect(screen.getByText("2025/2026")).toBeInTheDocument();
-    expect(screen.getByText(/tidak mengumpulkan kunjungan/)).toBeInTheDocument();
+    expect(await screen.findByText("Trafik & Aktivitas Portal")).toBeInTheDocument();
+    expect(screen.getByText(/Trafik dihitung secara agregat harian/)).toBeInTheDocument();
   });
   it("lets an authorized editor reorder mission items accessibly", async () => {
     authState.user = { id: 1, role: "BPH" };

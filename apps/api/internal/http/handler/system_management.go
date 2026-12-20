@@ -29,6 +29,7 @@ func NewSystemManagementWithDashboard(s *service.SystemManagementService, dashbo
 func (h *SystemManagement) Register(engine *gin.Engine, auth middleware.CurrentUserLoader) {
 	public := engine.Group("/api/v1/public")
 	public.GET("/settings", h.publicSettings)
+	public.POST("/analytics/pageview", h.recordPageView)
 	admin := engine.Group("/api/v1/admin")
 	admin.Use(middleware.RequireAuth(auth))
 	admin.Use(func(c *gin.Context) {
@@ -36,6 +37,7 @@ func (h *SystemManagement) Register(engine *gin.Engine, auth middleware.CurrentU
 		c.Next()
 	})
 	admin.GET("/dashboard", middleware.RequireRoles(domain.RoleSuperAdmin, domain.RoleBPH, domain.RoleKepala), h.getDashboard)
+	admin.GET("/dashboard/analytics", middleware.RequireRoles(domain.RoleSuperAdmin, domain.RoleBPH, domain.RoleKepala), h.getDashboardAnalytics)
 	admin.GET("/settings", middleware.RequireRoles(domain.RoleSuperAdmin, domain.RoleBPH), h.getSettings)
 	admin.PATCH("/settings", middleware.RequireRoles(domain.RoleSuperAdmin, domain.RoleBPH), h.patchSettings)
 	admin.GET("/users", middleware.RequireRoles(domain.RoleSuperAdmin), h.listUsers)
@@ -65,6 +67,52 @@ func (h *SystemManagement) getDashboard(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, Success("Ringkasan dashboard berhasil diambil", value))
+}
+
+func (h *SystemManagement) getDashboardAnalytics(c *gin.Context) {
+	actor, ok := middleware.CurrentUser(c)
+	if !ok || h.dashboard == nil {
+		systemError(c, service.ErrDashboardForbidden)
+		return
+	}
+	days := 14
+	if raw := c.Query("days"); raw != "" {
+		if parsed, err := strconv.Atoi(raw); err == nil {
+			days = parsed
+		}
+	}
+	value, err := h.dashboard.Analytics(c.Request.Context(), actor, days)
+	if err != nil {
+		if errors.Is(err, service.ErrDashboardForbidden) {
+			c.JSON(http.StatusForbidden, FailureCode("FORBIDDEN", "Akses ditolak", nil))
+			return
+		}
+		systemError(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, Success("Analitik dashboard berhasil diambil", value))
+}
+
+func (h *SystemManagement) recordPageView(c *gin.Context) {
+	if h.dashboard == nil {
+		c.Status(http.StatusNoContent)
+		return
+	}
+	var payload struct {
+		Path string `json:"path"`
+	}
+	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, 4*1024)
+	if err := c.ShouldBindJSON(&payload); err != nil {
+		c.Status(http.StatusNoContent)
+		return
+	}
+	path := strings.TrimSpace(payload.Path)
+	if path == "" || strings.HasPrefix(path, "/admin") {
+		c.Status(http.StatusNoContent)
+		return
+	}
+	_ = h.dashboard.RecordPublicPageView(c.Request.Context(), path, c.ClientIP(), c.Request.UserAgent())
+	c.Status(http.StatusNoContent)
 }
 
 func (h *SystemManagement) publicSettings(c *gin.Context) {

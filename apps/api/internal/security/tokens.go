@@ -15,6 +15,7 @@ import (
 
 type AccessClaims struct {
 	jwt.RegisteredClaims
+	SessionFamilyID string `json:"sfid,omitempty"`
 }
 
 type TokenService struct {
@@ -28,16 +29,32 @@ func NewTokenService(secret []byte, issuer string, accessTTL time.Duration) *Tok
 }
 
 func (service *TokenService) IssueAccess(userID int64, now time.Time) (string, time.Time, error) {
+	return service.IssueAccessUntil(userID, now, now.Add(service.accessTTL))
+}
+
+// IssueAccessUntil limits an access token to the remaining lifetime of its session.
+func (service *TokenService) IssueAccessUntil(userID int64, now, sessionDeadline time.Time) (string, time.Time, error) {
+	return service.IssueAccessUntilWithSession(userID, "", now, sessionDeadline)
+}
+
+// IssueAccessUntilWithSession issues an access token optionally bound to a refresh session family ID.
+func (service *TokenService) IssueAccessUntilWithSession(userID int64, familyID string, now, sessionDeadline time.Time) (string, time.Time, error) {
 	var jtiBytes [16]byte
 	if _, err := rand.Read(jtiBytes[:]); err != nil {
 		return "", time.Time{}, fmt.Errorf("generate access token id")
 	}
 	expiresAt := now.Add(service.accessTTL)
-	claims := AccessClaims{RegisteredClaims: jwt.RegisteredClaims{
-		Issuer: service.issuer, Subject: strconv.FormatInt(userID, 10),
-		IssuedAt: jwt.NewNumericDate(now), ExpiresAt: jwt.NewNumericDate(expiresAt),
-		ID: hex.EncodeToString(jtiBytes[:]),
-	}}
+	if sessionDeadline.Before(expiresAt) {
+		expiresAt = sessionDeadline
+	}
+	claims := AccessClaims{
+		RegisteredClaims: jwt.RegisteredClaims{
+			Issuer: service.issuer, Subject: strconv.FormatInt(userID, 10),
+			IssuedAt: jwt.NewNumericDate(now), ExpiresAt: jwt.NewNumericDate(expiresAt),
+			ID: hex.EncodeToString(jtiBytes[:]),
+		},
+		SessionFamilyID: familyID,
+	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	raw, err := token.SignedString(service.secret)
 	if err != nil {
@@ -47,6 +64,11 @@ func (service *TokenService) IssueAccess(userID int64, now time.Time) (string, t
 }
 
 func (service *TokenService) ParseAccess(raw string, now time.Time) (int64, error) {
+	userID, _, err := service.ParseAccessClaims(raw, now)
+	return userID, err
+}
+
+func (service *TokenService) ParseAccessClaims(raw string, now time.Time) (int64, AccessClaims, error) {
 	claims := &AccessClaims{}
 	token, err := jwt.ParseWithClaims(raw, claims, func(token *jwt.Token) (any, error) {
 		if token.Method != jwt.SigningMethodHS256 {
@@ -56,13 +78,13 @@ func (service *TokenService) ParseAccess(raw string, now time.Time) (int64, erro
 	}, jwt.WithIssuer(service.issuer), jwt.WithTimeFunc(func() time.Time { return now }),
 		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithExpirationRequired(), jwt.WithIssuedAt())
 	if err != nil || token == nil || !token.Valid || claims.Issuer != service.issuer || claims.IssuedAt == nil || claims.ExpiresAt == nil {
-		return 0, fmt.Errorf("invalid access token")
+		return 0, AccessClaims{}, fmt.Errorf("invalid access token")
 	}
 	userID, err := strconv.ParseInt(claims.Subject, 10, 64)
 	if err != nil || userID < 1 || claims.ID == "" {
-		return 0, fmt.Errorf("invalid access token subject")
+		return 0, AccessClaims{}, fmt.Errorf("invalid access token subject")
 	}
-	return userID, nil
+	return userID, *claims, nil
 }
 
 func NewRefreshToken() (string, error) {

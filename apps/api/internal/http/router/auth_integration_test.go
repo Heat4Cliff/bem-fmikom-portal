@@ -99,13 +99,29 @@ func TestDatabaseIntegration(t *testing.T) {
 		t.Fatalf("media check constraint count = %d, err = %v", mediaChecks, err)
 	}
 	if err := migrate.Down(ctx, db); err != nil {
+		t.Fatalf("rollback hero slides migration 00014: %v", err)
+	}
+	var heroColumns int
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=? AND table_name='landing_settings' AND column_name='hero_slides_json'`, dsn.DBName).Scan(&heroColumns); err != nil || heroColumns != 0 {
+		t.Fatalf("00014 field remains after DOWN: %d err=%v", heroColumns, err)
+	}
+	if err := migrate.UpTo(ctx, db, 14); err != nil {
+		t.Fatalf("reapply hero slides migration 00014: %v", err)
+	}
+	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=? AND table_name='landing_settings' AND column_name='hero_slides_json'`, dsn.DBName).Scan(&heroColumns); err != nil || heroColumns != 1 {
+		t.Fatalf("00014 field missing after UP: %d err=%v", heroColumns, err)
+	}
+	if err := migrate.Down(ctx, db); err != nil {
+		t.Fatalf("rollback re-applied hero slides migration 00014: %v", err)
+	}
+	if err := migrate.Down(ctx, db); err != nil {
 		t.Fatalf("rollback branding/social controls migration 00013: %v", err)
 	}
 	var brandingControlColumns int
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=? AND table_name='landing_settings' AND column_name IN ('brand_logo_shape','brand_logo_fit','footer_use_brand_logo','footer_logo_shape','footer_logo_fit','cabinet_logo_shape','cabinet_logo_fit','social_links_json')`, dsn.DBName).Scan(&brandingControlColumns); err != nil || brandingControlColumns != 0 {
 		t.Fatalf("00013 fields remain after DOWN: %d err=%v", brandingControlColumns, err)
 	}
-	if err := migrate.Up(ctx, db); err != nil {
+	if err := migrate.UpTo(ctx, db, 13); err != nil {
 		t.Fatalf("reapply branding/social controls migration 00013: %v", err)
 	}
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=? AND table_name='landing_settings' AND column_name IN ('brand_logo_shape','brand_logo_fit','footer_use_brand_logo','footer_logo_shape','footer_logo_fit','cabinet_logo_shape','cabinet_logo_fit','social_links_json')`, dsn.DBName).Scan(&brandingControlColumns); err != nil || brandingControlColumns != 8 {
@@ -121,7 +137,7 @@ func TestDatabaseIntegration(t *testing.T) {
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=? AND table_name='landing_settings' AND column_name IN ('navbar_logo_url','footer_logo_url','cabinet_logo_url','cabinet_name','cabinet_period','cabinet_tagline')`, dsn.DBName).Scan(&brandColumns); err != nil || brandColumns != 0 {
 		t.Fatalf("landing brand fields remain after 00012 DOWN: %d err=%v", brandColumns, err)
 	}
-	if err := migrate.Up(ctx, db); err != nil {
+	if err := migrate.UpTo(ctx, db, 12); err != nil {
 		t.Fatalf("reapply landing brand identity migration 00012: %v", err)
 	}
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=? AND table_name='landing_settings' AND column_name IN ('navbar_logo_url','footer_logo_url','cabinet_logo_url','cabinet_name','cabinet_period','cabinet_tagline')`, dsn.DBName).Scan(&brandColumns); err != nil || brandColumns != 6 {
@@ -130,10 +146,10 @@ func TestDatabaseIntegration(t *testing.T) {
 	if err := migrate.Down(ctx, db); err != nil {
 		t.Fatalf("rollback re-applied landing brand identity migration 00012: %v", err)
 	}
-	if err := migrate.Up(ctx, db); err != nil {
+	if err := migrate.UpTo(ctx, db, 12); err != nil {
 		t.Fatalf("restore landing brand identity migration 00012: %v", err)
 	}
-	if err := migrate.Up(ctx, db); err != nil {
+	if err := migrate.UpTo(ctx, db, 13); err != nil {
 		t.Fatalf("restore branding/social controls migration 00013: %v", err)
 	}
 	if err := migrate.Down(ctx, db); err != nil {
@@ -161,7 +177,7 @@ func TestDatabaseIntegration(t *testing.T) {
 			t.Fatalf("create migration visibility fixture %q: %v", divisionName, err)
 		}
 	}
-	if err := migrate.Up(ctx, db); err != nil {
+	if err := migrate.UpTo(ctx, db, 13); err != nil {
 		t.Fatalf("reapply public-structure visibility migration: %v", err)
 	}
 	var facultyVisible, bphVisible, workDivisionVisible bool

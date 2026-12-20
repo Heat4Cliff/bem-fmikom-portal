@@ -16,6 +16,12 @@ func Up(ctx context.Context, db *sql.DB) error {
 	return run(ctx, db, func() error { return goose.UpContext(ctx, db, ".") })
 }
 
+// UpTo applies migrations through the requested version, useful for validating
+// individual migration rollback and reapplication paths.
+func UpTo(ctx context.Context, db *sql.DB, version int64) error {
+	return run(ctx, db, func() error { return goose.UpToContext(ctx, db, ".", version) })
+}
+
 func Down(ctx context.Context, db *sql.DB) error {
 	return run(ctx, db, func() error { return goose.DownContext(ctx, db, ".") })
 }

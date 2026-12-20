@@ -7,6 +7,7 @@ import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { Alert, Card } from "@/components/ui/primitives";
 import { CountUp } from "@/components/react-bits/count-up";
 import { getDashboard, type DashboardSummary } from "./api";
+import { DashboardAnalyticsChart } from "./dashboard-analytics-chart";
 
 function Metric({
   title,
@@ -144,9 +145,10 @@ export function DashboardAdmin() {
           href="/admin/pengumuman"
         />
       </section>
+      <DashboardAnalyticsChart />
       <p className="mt-5 text-xs leading-5 text-muted">
-        Ringkasan tidak mengumpulkan kunjungan atau data pelacakan pengunjung. Jumlah artikel, formulir,
-        aspirasi, dan dokumen mengikuti scope akses akun.
+        Trafik dihitung secara agregat harian tanpa cookie pelacak atau penyimpanan IP mentah. Jumlah artikel,
+        formulir, aspirasi, dan dokumen mengikuti scope akses akun.
       </p>
     </div>
   );

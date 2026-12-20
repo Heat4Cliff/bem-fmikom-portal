@@ -339,7 +339,7 @@ export function RegistrationAdminList() {
                       {formatDate(item.open_at)} – {formatDate(item.close_at)}
                     </td>
                     <td className="p-4">
-                      <StatusBadge status={item.status} />
+                      <StatusBadge status={effectiveRegistrationStatus(item)} />
                     </td>
                     <td className="p-4">{item.submission_count}</td>
                     <td className="p-4">
@@ -402,7 +402,7 @@ export function RegistrationAdminList() {
                       {item.division_name ?? "BEM FMIKOM"} · {item.period_name}
                     </p>
                   </div>
-                  <StatusBadge status={item.status} />
+                  <StatusBadge status={effectiveRegistrationStatus(item)} />
                 </div>
                 <p className="mt-3 text-xs text-body">
                   {formatDate(item.open_at)} – {formatDate(item.close_at)} · {item.submission_count} pendaftar
@@ -1390,8 +1390,23 @@ function PrivateRegistrationAttachment({
   );
 }
 
-function StatusBadge({ status }: { status: RegistrationForm["status"] }) {
-  const label = status === "DRAFT" ? "Draft" : status === "OPEN" ? "Dibuka" : "Ditutup";
+function effectiveRegistrationStatus(item: RegistrationForm): RegistrationForm["status"] | "UPCOMING" {
+  if (item.status !== "OPEN") return item.status;
+  const now = Date.now();
+  if (Date.parse(item.open_at) > now) return "UPCOMING";
+  if (Date.parse(item.close_at) < now) return "CLOSED";
+  return "OPEN";
+}
+
+function StatusBadge({ status }: { status: RegistrationForm["status"] | "UPCOMING" }) {
+  const label =
+    status === "DRAFT"
+      ? "Draft"
+      : status === "OPEN"
+        ? "Dibuka"
+        : status === "UPCOMING"
+          ? "Akan datang"
+          : "Ditutup";
   return (
     <span
       className={`inline-flex rounded-full px-2.5 py-1 text-xs font-bold ${status === "OPEN" ? "bg-success/10 text-success" : status === "CLOSED" ? "bg-surface-muted text-muted" : "bg-warning/10 text-warning"}`}

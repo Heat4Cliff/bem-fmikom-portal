@@ -27,6 +27,7 @@ func NewWithDependencies(logger *slog.Logger, cfg config.Config, db *sql.DB) (*g
 	organization.Register(engine, authService)
 	aspirations := handler.NewAspirations(service.NewAspirationService(db))
 	aspirations.Register(engine, authService, cfg.FrontendOrigins, middleware.NewAspirationLimiter(cfg.AspirationLimitCount, cfg.AspirationLimitWindow))
+	handler.RegisterNotifications(engine, authService, db)
 	registrationStorage, err := storage.NewLocalPrivateDocuments(cfg.RegistrationStoragePath)
 	if err != nil {
 		return nil, err

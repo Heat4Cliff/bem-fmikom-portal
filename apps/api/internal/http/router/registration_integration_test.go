@@ -120,6 +120,34 @@ func runRegistrationIntegration(t *testing.T, ctx context.Context, db *sql.DB, e
 	if err := json.Unmarshal(submitted.Body.Bytes(), &receipt); err != nil || receipt.Data.SubmissionID < 1 {
 		t.Fatalf("invalid safe receipt: %v %s", err, submitted.Body.String())
 	}
+	for _, tc := range []struct {
+		token string
+		want  bool
+	}{{superToken, true}, {kepalaAToken, true}, {kepalaBToken, false}} {
+		response := getWithToken(engine, "/api/v1/admin/notifications", tc.token)
+		var payload struct {
+			Data []struct {
+				Kind   string `json:"kind"`
+				ID     int64  `json:"id"`
+				FormID int64  `json:"form_id"`
+			} `json:"data"`
+		}
+		if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &payload) != nil {
+			t.Fatalf("registration notifications: %d %s", response.Code, response.Body.String())
+		}
+		found := false
+		for _, item := range payload.Data {
+			if item.Kind == "registration" && item.ID == receipt.Data.SubmissionID && item.FormID == formA {
+				found = true
+			}
+		}
+		if found != tc.want {
+			t.Fatalf("registration notification scope: got %v want %v", found, tc.want)
+		}
+		if strings.Contains(response.Body.String(), "shared@example.test") || strings.Contains(response.Body.String(), "Applicant Formula") {
+			t.Fatal("notifications leaked applicant identity")
+		}
+	}
 
 	// Image answers travel as bounded multipart files and are stored privately.
 	var validPNG bytes.Buffer

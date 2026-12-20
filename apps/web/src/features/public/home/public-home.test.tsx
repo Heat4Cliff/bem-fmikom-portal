@@ -1,11 +1,12 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { getLandingPageContent } from "./data/home-content";
 import { PublicHome } from "./public-home";
 
 describe("public home foundation", () => {
   afterEach(() => {
     cleanup();
+    vi.unstubAllGlobals();
     document.body.style.pointerEvents = "";
   });
 
@@ -117,6 +118,33 @@ describe("public home foundation", () => {
     expect(image).toHaveClass("object-cover", "object-center");
     expect(screen.getByText(content.hero.visualCaption)).toBeInTheDocument();
     expect(frame.querySelector("a")).toBeNull();
+  });
+
+  it("renders multiple hero images in an accessible carousel", () => {
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const source = getLandingPageContent(false);
+    const content = {
+      ...source,
+      hero: {
+        ...source.hero,
+        imageUrl: "/api/v1/public/media/42",
+        slides: [{ imageUrl: "/api/v1/public/media/42" }, { imageUrl: "/api/v1/public/media/43" }],
+      },
+    };
+
+    render(<PublicHome content={content} />);
+
+    const carousel = screen.getByRole("group", { name: content.hero.visualLabel });
+    expect(carousel).toHaveAttribute("aria-roledescription", "carousel");
+    expect(screen.getByRole("img", { name: /gambar 1 dari 2/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Tampilkan gambar 2" }));
+    expect(screen.getByRole("img", { name: /gambar 2 dari 2/ })).toBeInTheDocument();
   });
 
   it("shows a themed documentation fallback when no hero image is configured", () => {

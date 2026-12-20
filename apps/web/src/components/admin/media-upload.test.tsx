@@ -4,6 +4,8 @@ import { isSupportedMediaFilename, MEDIA_UPLOAD_ACCEPT, MediaUpload } from "./me
 
 const { apiRequest } = vi.hoisted(() => ({ apiRequest: vi.fn() }));
 vi.mock("@/lib/api/client", () => ({ apiRequest }));
+const { resizeImage } = vi.hoisted(() => ({ resizeImage: vi.fn() }));
+vi.mock("./resize-upload-image", () => ({ resizeUploadImage: resizeImage }));
 vi.mock("@/components/ui/media-image", () => ({
   MediaImage: ({ value, alt }: { value: string; alt: string }) => (
     <div role="img" aria-label={alt} data-src={value} />
@@ -16,13 +18,33 @@ afterEach(() => {
 });
 
 describe("MediaUpload", () => {
+  it("retries with a smaller copy only when the server rejects the dimensions", async () => {
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: vi.fn(() => "blob:preview") });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    const original = new File(["original"], "foto.jpg", { type: "image/jpeg" });
+    const resized = new File(["smaller"], "foto.jpg", { type: "image/jpeg" });
+    resizeImage.mockResolvedValue(resized);
+    apiRequest
+      .mockRejectedValueOnce({ code: "MEDIA_DIMENSIONS_INVALID" })
+      .mockResolvedValueOnce({ public_url: "/api/v1/public/media/22" });
+    const onChange = vi.fn();
+    render(<MediaUpload id="photo" label="Foto" purpose="GALLERY_PREVIEW" value="" onChange={onChange} />);
+    fireEvent.change(screen.getByLabelText("Pilih foto"), { target: { files: [original] } });
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(resizeImage).toHaveBeenCalledWith(original);
+    expect(apiRequest).toHaveBeenCalledTimes(2);
+    const secondBody = apiRequest.mock.calls[1][1].body as FormData;
+    expect(secondBody.get("file")).toBe(resized);
+  });
   it("advertises the exact supported formats and web optimization policy", () => {
     render(
       <MediaUpload id="cover" label="Gambar sampul" purpose="ARTICLE_COVER" value="" onChange={vi.fn()} />,
     );
     expect(screen.getByLabelText("Pilih gambar sampul")).toHaveAttribute("accept", MEDIA_UPLOAD_ACCEPT);
     expect(screen.getByText("JPG, PNG, WebP, GIF, TIFF, BMP · Maks. 5 MiB")).toBeInTheDocument();
-    expect(screen.getByText("TIFF dan BMP akan dioptimalkan otomatis untuk web.")).toBeInTheDocument();
+    expect(
+      screen.getByText(/Foto JPG, PNG, dan WebP berdimensi besar dapat diperkecil otomatis/),
+    ).toBeInTheDocument();
     for (const filename of [
       "photo.jpg",
       "photo.jpeg",

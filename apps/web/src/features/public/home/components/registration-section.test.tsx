@@ -13,6 +13,20 @@ const makeRegistration = (id: string): RegistrationPreview => ({
 });
 
 describe("registration section grid", () => {
+  it("shows an upcoming registration without linking to its form", () => {
+    render(
+      <RegistrationSection
+        registrations={[{ ...makeRegistration("agenda"), status: "AKAN DATANG" }]}
+        demoMode={false}
+      />,
+    );
+    expect(screen.getByText("AKAN DATANG")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Lihat informasi/ })).toHaveAttribute(
+      "href",
+      "/pendaftaran/agenda",
+    );
+    expect(screen.queryByRole("link", { name: /Daftar sekarang/ })).not.toBeInTheDocument();
+  });
   it.each([2, 3])("uses equal two-column desktop tracks and normal card width for %i cards", (count) => {
     const registrations = Array.from({ length: count }, (_, index) =>
       makeRegistration(`agenda-${index + 1}`),

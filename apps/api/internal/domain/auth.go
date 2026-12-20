@@ -23,16 +23,21 @@ type Division struct {
 }
 
 type User struct {
-	ID           int64         `json:"id"`
-	Name         string        `json:"name"`
-	Email        string        `json:"email"`
-	PasswordHash string        `json:"-"`
-	Role         Role          `json:"role"`
-	DivisionID   *int64        `json:"-"`
-	Division     *Division     `json:"division"`
-	Permissions  []string      `json:"permissions,omitempty"`
-	Status       AccountStatus `json:"-"`
-	LastLoginAt  *time.Time    `json:"-"`
+	ID                  int64         `json:"id"`
+	Name                string        `json:"name"`
+	Email               string        `json:"email"`
+	PasswordHash        string        `json:"-"`
+	Role                Role          `json:"role"`
+	DivisionID          *int64        `json:"-"`
+	Division            *Division     `json:"division"`
+	Permissions         []string      `json:"permissions,omitempty"`
+	Status              AccountStatus `json:"-"`
+	LastLoginAt         *time.Time    `json:"-"`
+	FailedLoginAttempts int           `json:"-"`
+	SuspendLevel        int           `json:"-"`
+	SuspendedUntil      *time.Time    `json:"-"`
+	LastAnomalyAt       *time.Time    `json:"-"`
+	DisabledReason      string        `json:"-"`
 }
 
 type Principal struct {

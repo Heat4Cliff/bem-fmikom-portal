@@ -3,6 +3,8 @@ export type HomeAction = {
   href: string;
 };
 
+export type LandingHeroSlide = { imageUrl: string; caption?: string; label?: string };
+
 export type LandingHero = {
   eyebrow: string;
   title: string;
@@ -12,6 +14,7 @@ export type LandingHero = {
   visualLabel: string;
   visualCaption: string;
   imageUrl?: string | null;
+  slides?: LandingHeroSlide[];
 };
 
 export type AboutContent = {

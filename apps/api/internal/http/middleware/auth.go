@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 
@@ -16,6 +17,10 @@ type CurrentUserLoader interface {
 	CurrentUser(ctx context.Context, rawToken string) (domain.User, error)
 }
 
+type SessionAwareUserLoader interface {
+	CurrentUserWithRequest(ctx context.Context, rawToken, ipAddress, userAgent string) (domain.User, error)
+}
+
 func RequireAuth(auth CurrentUserLoader) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		header := strings.Fields(c.GetHeader("Authorization"))
@@ -23,9 +28,26 @@ func RequireAuth(auth CurrentUserLoader) gin.HandlerFunc {
 			c.AbortWithStatusJSON(http.StatusUnauthorized, failure("UNAUTHENTICATED", "Authentication required"))
 			return
 		}
-		user, err := auth.CurrentUser(c.Request.Context(), header[1])
+		var (
+			user domain.User
+			err  error
+		)
+		if aware, ok := auth.(SessionAwareUserLoader); ok {
+			user, err = aware.CurrentUserWithRequest(c.Request.Context(), header[1], c.ClientIP(), c.Request.UserAgent())
+		} else {
+			user, err = auth.CurrentUser(c.Request.Context(), header[1])
+		}
 		if err != nil {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, failure("UNAUTHENTICATED", "Authentication required"))
+			switch {
+			case errors.Is(err, service.ErrSessionExpired):
+				c.AbortWithStatusJSON(http.StatusUnauthorized, failure("SESSION_EXPIRED", "Sesi login telah berakhir (lebih dari 1 jam). Silakan login kembali."))
+			case errors.Is(err, service.ErrSessionAnomaly):
+				c.AbortWithStatusJSON(http.StatusUnauthorized, failure("SESSION_ANOMALY", "Sesi diakhiri otomatis karena terdeteksi anomali jaringan atau perangkat."))
+			case errors.Is(err, service.ErrAccountDisabled):
+				c.AbortWithStatusJSON(http.StatusForbidden, failure("ACCOUNT_DISABLED", "Akun dinonaktifkan otomatis karena anomali berulang. Hubungi administrator."))
+			default:
+				c.AbortWithStatusJSON(http.StatusUnauthorized, failure("UNAUTHENTICATED", "Authentication required"))
+			}
 			return
 		}
 		c.Set(principalKey, user)

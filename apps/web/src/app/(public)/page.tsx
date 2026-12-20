@@ -3,15 +3,17 @@ import { getLandingPageContent, isDemoContentEnabled } from "@/features/public/h
 import { PublicHome } from "@/features/public/home/public-home";
 import { getPublicSiteOrigin } from "@/lib/seo/site-url";
 import {
-  getPublicArticles,
-  getActiveAnnouncements,
-  getPublicGallery,
+  getPublicArticlePage,
+  getActiveAnnouncementPage,
+  getPublicGalleryPage,
   getPublicOrganization,
   getPublicLandingSettings,
-  getActivePublicRegistrations,
+  getPublicRegistrationPage,
 } from "@/features/content/api";
 import type { Announcement, Article, GalleryCategory, PublicOrganization } from "@/features/content/types";
 import { landingSocialLinks } from "@/features/public/home/data/landing-social-links";
+import { buildHeroSlides } from "@/features/public/home/data/hero-slides";
+import { buildRecentUpdates } from "@/features/public/home/data/recent-updates";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +50,32 @@ function formatDate(value?: string | null) {
   });
 }
 
+function formatRegistrationDate(value: string) {
+  return `${new Intl.DateTimeFormat("id-ID", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Jakarta",
+  }).format(new Date(value))} WIB`;
+}
+
+async function getAllPages<T>(
+  getPage: (
+    page: number,
+    limit: number,
+  ) => Promise<{
+    items: T[];
+    meta: { total_pages: number };
+  }>,
+): Promise<T[]> {
+  const first = await getPage(1, 100);
+  const items = [...first.items];
+  for (let page = 2; page <= first.meta.total_pages; page++) {
+    const result = await getPage(page, 100);
+    items.push(...result.items);
+  }
+  return items;
+}
+
 export default async function PublicHomePage() {
   const content = getLandingPageContent(isDemoContentEnabled());
   const [
@@ -58,12 +86,12 @@ export default async function PublicHomePage() {
     settingsResult,
     registrationResult,
   ] = await Promise.allSettled([
-    getPublicArticles(1, 3),
-    getActiveAnnouncements(1, 1),
-    getPublicGallery(1, 4),
+    getAllPages(getPublicArticlePage),
+    getAllPages(getActiveAnnouncementPage),
+    getAllPages(getPublicGalleryPage),
     getPublicOrganization(),
     getPublicLandingSettings(),
-    getActivePublicRegistrations(),
+    getAllPages(getPublicRegistrationPage),
   ]);
   const articles = articleResult.status === "fulfilled" ? articleResult.value : [];
   const announcements = announcementResult.status === "fulfilled" ? announcementResult.value : [];
@@ -71,7 +99,10 @@ export default async function PublicHomePage() {
   const organization: PublicOrganization | null =
     organizationResult.status === "fulfilled" ? organizationResult.value : null;
   const settings = settingsResult.status === "fulfilled" ? settingsResult.value : null;
-  const registrations = registrationResult.status === "fulfilled" ? registrationResult.value : [];
+  const registrations =
+    registrationResult.status === "fulfilled"
+      ? registrationResult.value.filter((item) => item.public_status !== "CLOSED")
+      : [];
   if (settings) {
     content.hero.title = settings.hero_headline;
     content.hero.description = settings.hero_subheadline;
@@ -110,7 +141,9 @@ export default async function PublicHomePage() {
         })),
       }
     : { period: null, leadership: [], status: "error" };
-  content.news = articles.map((article: Article) => ({
+  content.hero.slides = buildHeroSlides(settings?.hero_image_url, articles, galleries);
+  content.hero.imageUrl = content.hero.slides[0]?.imageUrl ?? null;
+  content.news = articles.slice(0, 3).map((article: Article) => ({
     id: String(article.id),
     category: article.categories[0]?.name ?? "Berita",
     date: formatDate(article.published_at),
@@ -128,13 +161,13 @@ export default async function PublicHomePage() {
     dateLabel: formatDate(announcement.start_at),
     href: `/pengumuman/${encodeURIComponent(announcement.slug)}`,
   }));
-  content.gallery = galleries.map((category: GalleryCategory, index: number) => ({
+  content.gallery = galleries.slice(0, 4).map((category: GalleryCategory, index: number) => ({
     id: String(category.id),
     title: category.title,
     dateLabel: formatDate(category.event_date),
     division: category.division_name ?? undefined,
     visualLabel: `Galeri kegiatan: ${category.title}`,
-    imageUrl: category.items?.[0]?.preview_image_url ?? undefined,
+    imageUrl: category.items?.find((item) => item.preview_image_url?.trim())?.preview_image_url ?? undefined,
     href: `/galeri/${encodeURIComponent(category.slug)}`,
     tone: (["navy", "blue", "amber", "slate"] as const)[index % 4],
   }));
@@ -144,9 +177,14 @@ export default async function PublicHomePage() {
     title: registration.title,
     description: registration.description,
     division: registration.division_name ?? undefined,
-    openDate: formatDate(registration.open_at),
-    closeDate: formatDate(registration.close_at),
-    status: "DIBUKA",
+    openDate: formatRegistrationDate(registration.open_at),
+    closeDate: formatRegistrationDate(registration.close_at),
+    status: registration.public_status === "UPCOMING" ? "AKAN DATANG" : "DIBUKA",
   }));
-  return <PublicHome content={content} />;
+  return (
+    <PublicHome
+      content={content}
+      recentUpdates={buildRecentUpdates(articles, registrations, announcements)}
+    />
+  );
 }

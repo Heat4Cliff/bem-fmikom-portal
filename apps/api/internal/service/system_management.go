@@ -34,6 +34,7 @@ type LandingSettings struct {
 	HeroSecondaryCTALabel *string      `json:"hero_secondary_cta_label"`
 	HeroSecondaryCTAURL   *string      `json:"hero_secondary_cta_url"`
 	HeroImageURL          *string      `json:"hero_image_url"`
+	HeroSlides            []HeroSlide  `json:"hero_slides"`
 	NavbarLogoURL         *string      `json:"navbar_logo_url"`
 	FooterLogoURL         *string      `json:"footer_logo_url"`
 	CabinetLogoURL        *string      `json:"cabinet_logo_url"`
@@ -61,6 +62,10 @@ type LandingSettings struct {
 	OtherSocialURL        *string      `json:"other_social_url"`
 	SocialLinks           []SocialLink `json:"social_links"`
 	UpdatedAt             *time.Time   `json:"updated_at,omitempty"`
+}
+
+type HeroSlide struct {
+	ImageURL string `json:"image_url"`
 }
 
 type SocialLink struct {
@@ -134,15 +139,24 @@ func NewSystemManagementService(db *sql.DB, bcryptCost int) *SystemManagementSer
 
 func (s *SystemManagementService) GetLandingSettings(ctx context.Context) (LandingSettings, error) {
 	var value LandingSettings
-	var missions, socialLinks []byte
+	var missions, socialLinks, heroSlides []byte
 	var updated sql.NullTime
-	err := s.db.QueryRowContext(ctx, `SELECT hero_headline,hero_subheadline,hero_primary_cta_label,hero_primary_cta_url,hero_secondary_cta_label,hero_secondary_cta_url,hero_image_url,navbar_logo_url,footer_logo_url,cabinet_logo_url,cabinet_name,cabinet_period,cabinet_tagline,brand_logo_shape,brand_logo_fit,footer_use_brand_logo,footer_logo_shape,footer_logo_fit,cabinet_logo_shape,cabinet_logo_fit,about_title,about_description,vision,missions_json,contact_email,contact_phone,contact_address,location_url,instagram_url,youtube_url,tiktok_url,other_social_url,social_links_json,updated_at FROM landing_settings WHERE id=1`).Scan(
-		&value.HeroHeadline, &value.HeroSubheadline, &value.HeroPrimaryCTALabel, &value.HeroPrimaryCTAURL, &value.HeroSecondaryCTALabel, &value.HeroSecondaryCTAURL, &value.HeroImageURL, &value.NavbarLogoURL, &value.FooterLogoURL, &value.CabinetLogoURL, &value.CabinetName, &value.CabinetPeriod, &value.CabinetTagline, &value.BrandLogoShape, &value.BrandLogoFit, &value.FooterUseBrandLogo, &value.FooterLogoShape, &value.FooterLogoFit, &value.CabinetLogoShape, &value.CabinetLogoFit, &value.AboutTitle, &value.AboutDescription, &value.Vision, &missions, &value.ContactEmail, &value.ContactPhone, &value.ContactAddress, &value.LocationURL, &value.InstagramURL, &value.YouTubeURL, &value.TikTokURL, &value.OtherSocialURL, &socialLinks, &updated)
+	err := s.db.QueryRowContext(ctx, `SELECT hero_headline,hero_subheadline,hero_primary_cta_label,hero_primary_cta_url,hero_secondary_cta_label,hero_secondary_cta_url,hero_image_url,hero_slides_json,navbar_logo_url,footer_logo_url,cabinet_logo_url,cabinet_name,cabinet_period,cabinet_tagline,brand_logo_shape,brand_logo_fit,footer_use_brand_logo,footer_logo_shape,footer_logo_fit,cabinet_logo_shape,cabinet_logo_fit,about_title,about_description,vision,missions_json,contact_email,contact_phone,contact_address,location_url,instagram_url,youtube_url,tiktok_url,other_social_url,social_links_json,updated_at FROM landing_settings WHERE id=1`).Scan(
+		&value.HeroHeadline, &value.HeroSubheadline, &value.HeroPrimaryCTALabel, &value.HeroPrimaryCTAURL, &value.HeroSecondaryCTALabel, &value.HeroSecondaryCTAURL, &value.HeroImageURL, &heroSlides, &value.NavbarLogoURL, &value.FooterLogoURL, &value.CabinetLogoURL, &value.CabinetName, &value.CabinetPeriod, &value.CabinetTagline, &value.BrandLogoShape, &value.BrandLogoFit, &value.FooterUseBrandLogo, &value.FooterLogoShape, &value.FooterLogoFit, &value.CabinetLogoShape, &value.CabinetLogoFit, &value.AboutTitle, &value.AboutDescription, &value.Vision, &missions, &value.ContactEmail, &value.ContactPhone, &value.ContactAddress, &value.LocationURL, &value.InstagramURL, &value.YouTubeURL, &value.TikTokURL, &value.OtherSocialURL, &socialLinks, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return LandingSettings{}, ErrSystemNotFound
 	}
 	if err != nil {
 		return LandingSettings{}, fmt.Errorf("read landing settings")
+	}
+	if err := json.Unmarshal(heroSlides, &value.HeroSlides); err != nil {
+		return LandingSettings{}, fmt.Errorf("decode landing hero slides")
+	}
+	if len(value.HeroSlides) == 0 && value.HeroImageURL != nil && strings.TrimSpace(*value.HeroImageURL) != "" {
+		value.HeroSlides = []HeroSlide{{ImageURL: *value.HeroImageURL}}
+	}
+	if value.HeroSlides == nil {
+		value.HeroSlides = []HeroSlide{}
 	}
 	if err := json.Unmarshal(missions, &value.Missions); err != nil {
 		return LandingSettings{}, fmt.Errorf("decode landing missions")
@@ -189,11 +203,31 @@ func (s *SystemManagementService) SaveLandingSettings(ctx context.Context, actor
 	}
 	mediaService := &ContentService{db: s.db}
 	var err error
+	if in.HeroSlides == nil && in.HeroImageURL != nil && strings.TrimSpace(*in.HeroImageURL) != "" {
+		in.HeroSlides = []HeroSlide{{ImageURL: *in.HeroImageURL}}
+	}
+	if len(in.HeroSlides) > 8 {
+		return LandingSettings{}, ErrSystemInvalid
+	}
+	for index := range in.HeroSlides {
+		url := strings.TrimSpace(in.HeroSlides[index].ImageURL)
+		normalized, normalizeErr := mediaService.normalizeImageReference(ctx, &url, MediaLandingHero, fmt.Sprintf("hero_slides.%d.image_url", index))
+		if normalizeErr != nil || normalized == nil || *normalized == "" {
+			return LandingSettings{}, ErrSystemInvalid
+		}
+		in.HeroSlides[index].ImageURL = *normalized
+	}
+	if len(in.HeroSlides) > 0 {
+		first := in.HeroSlides[0].ImageURL
+		in.HeroImageURL = &first
+	} else {
+		in.HeroImageURL = nil
+	}
 	for _, image := range []struct {
 		value   **string
 		field   string
 		purpose MediaPurpose
-	}{{&in.HeroImageURL, "hero_image_url", MediaLandingHero}, {&in.NavbarLogoURL, "navbar_logo_url", MediaLandingBranding}, {&in.FooterLogoURL, "footer_logo_url", MediaLandingBranding}, {&in.CabinetLogoURL, "cabinet_logo_url", MediaLandingBranding}} {
+	}{{&in.NavbarLogoURL, "navbar_logo_url", MediaLandingBranding}, {&in.FooterLogoURL, "footer_logo_url", MediaLandingBranding}, {&in.CabinetLogoURL, "cabinet_logo_url", MediaLandingBranding}} {
 		*image.value, err = mediaService.normalizeImageReference(ctx, *image.value, image.purpose, image.field)
 		if err != nil {
 			return LandingSettings{}, ErrSystemInvalid
@@ -237,12 +271,13 @@ func (s *SystemManagementService) SaveLandingSettings(ctx context.Context, actor
 	}
 	missions, _ := json.Marshal(in.Missions)
 	socialLinks, _ := json.Marshal(in.SocialLinks)
+	heroSlides, _ := json.Marshal(in.HeroSlides)
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return LandingSettings{}, fmt.Errorf("begin settings update")
 	}
 	defer tx.Rollback()
-	_, err = tx.ExecContext(ctx, `UPDATE landing_settings SET hero_headline=?,hero_subheadline=?,hero_primary_cta_label=?,hero_primary_cta_url=?,hero_secondary_cta_label=?,hero_secondary_cta_url=?,hero_image_url=?,navbar_logo_url=?,footer_logo_url=?,cabinet_logo_url=?,cabinet_name=?,cabinet_period=?,cabinet_tagline=?,brand_logo_shape=?,brand_logo_fit=?,footer_use_brand_logo=?,footer_logo_shape=?,footer_logo_fit=?,cabinet_logo_shape=?,cabinet_logo_fit=?,about_title=?,about_description=?,vision=?,missions_json=?,contact_email=?,contact_phone=?,contact_address=?,location_url=?,instagram_url=?,youtube_url=?,tiktok_url=?,other_social_url=?,social_links_json=?,updated_by=? WHERE id=1`, in.HeroHeadline, in.HeroSubheadline, in.HeroPrimaryCTALabel, in.HeroPrimaryCTAURL, in.HeroSecondaryCTALabel, in.HeroSecondaryCTAURL, in.HeroImageURL, in.NavbarLogoURL, in.FooterLogoURL, in.CabinetLogoURL, in.CabinetName, in.CabinetPeriod, in.CabinetTagline, in.BrandLogoShape, in.BrandLogoFit, *in.FooterUseBrandLogo, in.FooterLogoShape, in.FooterLogoFit, in.CabinetLogoShape, in.CabinetLogoFit, in.AboutTitle, in.AboutDescription, in.Vision, missions, in.ContactEmail, in.ContactPhone, in.ContactAddress, in.LocationURL, in.InstagramURL, in.YouTubeURL, in.TikTokURL, in.OtherSocialURL, socialLinks, actor.ID)
+	_, err = tx.ExecContext(ctx, `UPDATE landing_settings SET hero_headline=?,hero_subheadline=?,hero_primary_cta_label=?,hero_primary_cta_url=?,hero_secondary_cta_label=?,hero_secondary_cta_url=?,hero_image_url=?,hero_slides_json=?,navbar_logo_url=?,footer_logo_url=?,cabinet_logo_url=?,cabinet_name=?,cabinet_period=?,cabinet_tagline=?,brand_logo_shape=?,brand_logo_fit=?,footer_use_brand_logo=?,footer_logo_shape=?,footer_logo_fit=?,cabinet_logo_shape=?,cabinet_logo_fit=?,about_title=?,about_description=?,vision=?,missions_json=?,contact_email=?,contact_phone=?,contact_address=?,location_url=?,instagram_url=?,youtube_url=?,tiktok_url=?,other_social_url=?,social_links_json=?,updated_by=? WHERE id=1`, in.HeroHeadline, in.HeroSubheadline, in.HeroPrimaryCTALabel, in.HeroPrimaryCTAURL, in.HeroSecondaryCTALabel, in.HeroSecondaryCTAURL, in.HeroImageURL, heroSlides, in.NavbarLogoURL, in.FooterLogoURL, in.CabinetLogoURL, in.CabinetName, in.CabinetPeriod, in.CabinetTagline, in.BrandLogoShape, in.BrandLogoFit, *in.FooterUseBrandLogo, in.FooterLogoShape, in.FooterLogoFit, in.CabinetLogoShape, in.CabinetLogoFit, in.AboutTitle, in.AboutDescription, in.Vision, missions, in.ContactEmail, in.ContactPhone, in.ContactAddress, in.LocationURL, in.InstagramURL, in.YouTubeURL, in.TikTokURL, in.OtherSocialURL, socialLinks, actor.ID)
 	if err != nil {
 		return LandingSettings{}, fmt.Errorf("update landing settings")
 	}
@@ -261,8 +296,13 @@ func (s *SystemManagementService) SaveLandingSettings(ctx context.Context, actor
 
 func validateLandingSettings(v LandingSettings) error {
 	bounded := func(x string, max int) bool { return strings.TrimSpace(x) != "" && utf8.RuneCountInString(x) <= max }
-	if !bounded(v.HeroHeadline, 180) || !bounded(v.HeroSubheadline, 500) || !bounded(v.HeroPrimaryCTALabel, 80) || !validActionURL(v.HeroPrimaryCTAURL) || !bounded(v.AboutTitle, 180) || utf8.RuneCountInString(v.AboutDescription) > 5000 || utf8.RuneCountInString(v.Vision) > 3000 || v.Missions == nil || len(v.Missions) > 10 {
+	if !bounded(v.HeroHeadline, 180) || !bounded(v.HeroSubheadline, 500) || !bounded(v.HeroPrimaryCTALabel, 80) || !validActionURL(v.HeroPrimaryCTAURL) || !bounded(v.AboutTitle, 180) || utf8.RuneCountInString(v.AboutDescription) > 5000 || utf8.RuneCountInString(v.Vision) > 3000 || v.Missions == nil || len(v.Missions) > 10 || len(v.HeroSlides) > 8 {
 		return ErrSystemInvalid
+	}
+	for _, slide := range v.HeroSlides {
+		if strings.TrimSpace(slide.ImageURL) == "" || utf8.RuneCountInString(slide.ImageURL) > 2048 {
+			return ErrSystemInvalid
+		}
 	}
 	if !validLogoShape(v.BrandLogoShape) || !validLogoShape(v.FooterLogoShape) || !validLogoShape(v.CabinetLogoShape) || !validLogoFit(v.BrandLogoFit) || !validLogoFit(v.FooterLogoFit) || !validLogoFit(v.CabinetLogoFit) {
 		return ErrSystemInvalid
@@ -409,7 +449,7 @@ func changedLandingFields(a, b LandingSettings) []string {
 	checks := []struct {
 		name    string
 		changed bool
-	}{{"hero_headline", a.HeroHeadline != b.HeroHeadline}, {"hero_subheadline", a.HeroSubheadline != b.HeroSubheadline}, {"hero_primary_cta_label", a.HeroPrimaryCTALabel != b.HeroPrimaryCTALabel}, {"hero_primary_cta_url", a.HeroPrimaryCTAURL != b.HeroPrimaryCTAURL}, {"hero_secondary_cta_label", !sameString(a.HeroSecondaryCTALabel, b.HeroSecondaryCTALabel)}, {"hero_secondary_cta_url", !sameString(a.HeroSecondaryCTAURL, b.HeroSecondaryCTAURL)}, {"hero_image_url", !sameString(a.HeroImageURL, b.HeroImageURL)}, {"navbar_logo_url", !sameString(a.NavbarLogoURL, b.NavbarLogoURL)}, {"brand_logo_shape", a.BrandLogoShape != b.BrandLogoShape}, {"brand_logo_fit", a.BrandLogoFit != b.BrandLogoFit}, {"footer_logo_url", !sameString(a.FooterLogoURL, b.FooterLogoURL)}, {"footer_use_brand_logo", !sameBool(a.FooterUseBrandLogo, b.FooterUseBrandLogo)}, {"footer_logo_shape", a.FooterLogoShape != b.FooterLogoShape}, {"footer_logo_fit", a.FooterLogoFit != b.FooterLogoFit}, {"cabinet_logo_url", !sameString(a.CabinetLogoURL, b.CabinetLogoURL)}, {"cabinet_logo_shape", a.CabinetLogoShape != b.CabinetLogoShape}, {"cabinet_logo_fit", a.CabinetLogoFit != b.CabinetLogoFit}, {"cabinet_name", !sameString(a.CabinetName, b.CabinetName)}, {"cabinet_period", !sameString(a.CabinetPeriod, b.CabinetPeriod)}, {"cabinet_tagline", !sameString(a.CabinetTagline, b.CabinetTagline)}, {"about_title", a.AboutTitle != b.AboutTitle}, {"about_description", a.AboutDescription != b.AboutDescription}, {"vision", a.Vision != b.Vision}, {"missions", !sameMissions(a.Missions, b.Missions)}, {"contact_email", !sameString(a.ContactEmail, b.ContactEmail)}, {"contact_phone", !sameString(a.ContactPhone, b.ContactPhone)}, {"contact_address", !sameString(a.ContactAddress, b.ContactAddress)}, {"location_url", !sameString(a.LocationURL, b.LocationURL)}, {"instagram_url", !sameString(a.InstagramURL, b.InstagramURL)}, {"youtube_url", !sameString(a.YouTubeURL, b.YouTubeURL)}, {"tiktok_url", !sameString(a.TikTokURL, b.TikTokURL)}, {"other_social_url", !sameString(a.OtherSocialURL, b.OtherSocialURL)}, {"social_links", !sameSocialLinks(a.SocialLinks, b.SocialLinks)}}
+	}{{"hero_headline", a.HeroHeadline != b.HeroHeadline}, {"hero_subheadline", a.HeroSubheadline != b.HeroSubheadline}, {"hero_primary_cta_label", a.HeroPrimaryCTALabel != b.HeroPrimaryCTALabel}, {"hero_primary_cta_url", a.HeroPrimaryCTAURL != b.HeroPrimaryCTAURL}, {"hero_secondary_cta_label", !sameString(a.HeroSecondaryCTALabel, b.HeroSecondaryCTALabel)}, {"hero_secondary_cta_url", !sameString(a.HeroSecondaryCTAURL, b.HeroSecondaryCTAURL)}, {"hero_image_url", !sameString(a.HeroImageURL, b.HeroImageURL)}, {"hero_slides", !sameHeroSlides(a.HeroSlides, b.HeroSlides)}, {"navbar_logo_url", !sameString(a.NavbarLogoURL, b.NavbarLogoURL)}, {"brand_logo_shape", a.BrandLogoShape != b.BrandLogoShape}, {"brand_logo_fit", a.BrandLogoFit != b.BrandLogoFit}, {"footer_logo_url", !sameString(a.FooterLogoURL, b.FooterLogoURL)}, {"footer_use_brand_logo", !sameBool(a.FooterUseBrandLogo, b.FooterUseBrandLogo)}, {"footer_logo_shape", a.FooterLogoShape != b.FooterLogoShape}, {"footer_logo_fit", a.FooterLogoFit != b.FooterLogoFit}, {"cabinet_logo_url", !sameString(a.CabinetLogoURL, b.CabinetLogoURL)}, {"cabinet_logo_shape", a.CabinetLogoShape != b.CabinetLogoShape}, {"cabinet_logo_fit", a.CabinetLogoFit != b.CabinetLogoFit}, {"cabinet_name", !sameString(a.CabinetName, b.CabinetName)}, {"cabinet_period", !sameString(a.CabinetPeriod, b.CabinetPeriod)}, {"cabinet_tagline", !sameString(a.CabinetTagline, b.CabinetTagline)}, {"about_title", a.AboutTitle != b.AboutTitle}, {"about_description", a.AboutDescription != b.AboutDescription}, {"vision", a.Vision != b.Vision}, {"missions", !sameMissions(a.Missions, b.Missions)}, {"contact_email", !sameString(a.ContactEmail, b.ContactEmail)}, {"contact_phone", !sameString(a.ContactPhone, b.ContactPhone)}, {"contact_address", !sameString(a.ContactAddress, b.ContactAddress)}, {"location_url", !sameString(a.LocationURL, b.LocationURL)}, {"instagram_url", !sameString(a.InstagramURL, b.InstagramURL)}, {"youtube_url", !sameString(a.YouTubeURL, b.YouTubeURL)}, {"tiktok_url", !sameString(a.TikTokURL, b.TikTokURL)}, {"other_social_url", !sameString(a.OtherSocialURL, b.OtherSocialURL)}, {"social_links", !sameSocialLinks(a.SocialLinks, b.SocialLinks)}}
 	for _, c := range checks {
 		if c.changed {
 			out = append(out, c.name)
@@ -424,6 +464,18 @@ func sameString(a, b *string) bool {
 	return *a == *b
 }
 func sameMissions(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
+}
+
+func sameHeroSlides(a, b []HeroSlide) bool {
 	if len(a) != len(b) {
 		return false
 	}

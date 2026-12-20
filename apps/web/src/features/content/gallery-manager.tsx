@@ -41,11 +41,18 @@ const blankItem = {
 const fieldClass =
   "mt-1 min-h-11 w-full rounded-md border border-border bg-surface-muted px-3 text-sm font-normal text-body focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary";
 
-function albumHost(value: string) {
+function albumProvider(value: string) {
   try {
-    return new URL(value).hostname.replace(/^www\./, "");
+    const host = new URL(value).hostname.toLowerCase().replace(/^www\./, "");
+    if (host === "photos.google.com" || host === "photos.app.goo.gl") return "Google Photos";
+    if (host === "icloud.com" || host.endsWith(".icloud.com")) return "iCloud Photos";
+    if (host === "1drv.ms" || host.endsWith(".onedrive.live.com")) return "OneDrive";
+    if (host === "dropbox.com" || host.endsWith(".dropbox.com")) return "Dropbox";
+    if (host === "drive.google.com") return "Google Drive";
+    if (host === "box.com" || host.endsWith(".box.com")) return "Box";
+    return host;
   } catch {
-    return "Google Photos";
+    return "album eksternal";
   }
 }
 
@@ -449,10 +456,11 @@ export function GalleryManager() {
                           href={item.google_photos_url}
                           target="_blank"
                           rel="noopener noreferrer"
-                          aria-label={`Buka album ${item.title} di ${albumHost(item.google_photos_url)}`}
+                          aria-label={`Buka album ${item.title} di ${albumProvider(item.google_photos_url)}`}
                           className="inline-flex min-h-8 items-center gap-1.5 rounded-md bg-surface px-2 font-semibold text-primary underline decoration-primary/30 underline-offset-2 focus-visible:outline-2 focus-visible:outline-secondary"
                         >
-                          Google Photos <ArrowUpRight aria-hidden="true" className="size-3.5" />
+                          {albumProvider(item.google_photos_url)}{" "}
+                          <ArrowUpRight aria-hidden="true" className="size-3.5" />
                         </a>
                         <span>Urutan {item.sort_order}</span>
                       </div>
@@ -501,7 +509,7 @@ export function GalleryManager() {
       </section>
 
       <Dialog open={categoryDialogOpen} onOpenChange={setCategoryDialogOpen}>
-        <DialogContent className="w-[min(96vw,44rem)] p-0 sm:w-[min(92vw,44rem)]">
+        <DialogContent className="flex max-h-[90dvh] w-[min(96vw,44rem)] flex-col overflow-hidden p-0 sm:w-[min(92vw,44rem)]">
           <div className="border-b border-border bg-primary/5 px-5 py-4 pr-14 sm:px-6">
             <DialogTitle className="font-heading text-lg font-bold text-primary">
               {editCategory ? "Edit kategori kegiatan" : "Tambah kategori kegiatan"}
@@ -511,8 +519,9 @@ export function GalleryManager() {
             </DialogDescription>
           </div>
           <form
+            id="gallery-category-form"
             onSubmit={saveCategory}
-            className="grid max-h-[calc(94dvh-5rem)] gap-4 overflow-y-auto p-5 sm:p-6"
+            className="grid min-h-0 flex-1 gap-4 overflow-y-auto overscroll-contain p-5 sm:p-6"
           >
             <label className="text-sm font-semibold text-primary">
               Judul kategori
@@ -604,25 +613,25 @@ export function GalleryManager() {
                 {error}
               </p>
             ) : null}
-            <ActionGroup className="sticky bottom-0 -mx-5 -mb-5 mt-1 w-auto border-t border-border bg-surface px-5 py-4 sm:-mx-6 sm:-mb-6 sm:px-6">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={() => setCategoryDialogOpen(false)}
-              >
-                Batal
-              </Button>
-              <Button type="submit" loading={busy}>
-                Simpan Kategori
-              </Button>
-            </ActionGroup>
           </form>
+          <ActionGroup className="shrink-0 border-t border-border bg-surface px-5 py-4 sm:px-6">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() => setCategoryDialogOpen(false)}
+            >
+              Batal
+            </Button>
+            <Button type="submit" form="gallery-category-form" loading={busy}>
+              Simpan Kategori
+            </Button>
+          </ActionGroup>
         </DialogContent>
       </Dialog>
 
       <Dialog open={itemDialogOpen} onOpenChange={setItemDialogOpen}>
-        <DialogContent className="w-[min(96vw,44rem)] p-0 sm:w-[min(92vw,44rem)]">
+        <DialogContent className="flex max-h-[90dvh] w-[min(96vw,44rem)] flex-col overflow-hidden p-0 sm:w-[min(92vw,44rem)]">
           <div className="border-b border-border bg-primary/5 px-5 py-4 pr-14 sm:px-6">
             <DialogTitle className="font-heading text-lg font-bold text-primary">
               {editItem ? "Edit dokumentasi kegiatan" : "Tambah dokumentasi kegiatan"}
@@ -632,8 +641,9 @@ export function GalleryManager() {
             </DialogDescription>
           </div>
           <form
+            id="gallery-item-form"
             onSubmit={saveItem}
-            className="grid max-h-[calc(94dvh-5rem)] gap-4 overflow-y-auto p-5 sm:p-6"
+            className="grid min-h-0 flex-1 gap-4 overflow-y-auto overscroll-contain p-5 sm:p-6"
           >
             <label className="text-sm font-semibold text-primary">
               Kategori
@@ -665,12 +675,12 @@ export function GalleryManager() {
               />
             </label>
             <label className="text-sm font-semibold text-primary">
-              Tautan album Google Photos
+              Tautan album cloud
               <input
                 required
                 type="url"
                 inputMode="url"
-                placeholder="https://photos.app.goo.gl/..."
+                placeholder="https://... (Google Photos, iCloud, Dropbox, OneDrive)"
                 value={itemForm.google_photos_url}
                 onChange={(event) =>
                   setItemForm((current) => ({ ...current, google_photos_url: event.target.value }))
@@ -678,7 +688,8 @@ export function GalleryManager() {
                 className={fieldClass}
               />
               <span className="mt-1 block text-xs font-normal text-muted">
-                Tautan album/dokumentasi eksternal.
+                Wajib diisi. Mendukung Google Photos, iCloud Photos, Dropbox, OneDrive, Google Drive, Box, dan
+                tautan HTTPS cloud lainnya.
               </span>
             </label>
             <MediaUpload
@@ -720,24 +731,20 @@ export function GalleryManager() {
                 {error}
               </p>
             ) : null}
-            <ActionGroup className="sticky bottom-0 -mx-5 -mb-5 mt-1 w-auto border-t border-border bg-surface px-5 py-4 sm:-mx-6 sm:-mb-6 sm:px-6">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={() => setItemDialogOpen(false)}
-              >
-                Batal
-              </Button>
-              <Button
-                type="submit"
-                loading={busy || uploadPending}
-                disabled={uploadPending || !itemForm.category_id}
-              >
-                Simpan
-              </Button>
-            </ActionGroup>
           </form>
+          <ActionGroup className="shrink-0 border-t border-border bg-surface px-5 py-4 sm:px-6">
+            <Button type="button" variant="outline" disabled={busy} onClick={() => setItemDialogOpen(false)}>
+              Batal
+            </Button>
+            <Button
+              type="submit"
+              form="gallery-item-form"
+              loading={busy || uploadPending}
+              disabled={uploadPending || !itemForm.category_id}
+            >
+              Simpan
+            </Button>
+          </ActionGroup>
         </DialogContent>
       </Dialog>
 

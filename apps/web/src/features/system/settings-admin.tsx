@@ -26,6 +26,7 @@ const empty: LandingSettings = {
   hero_secondary_cta_label: null,
   hero_secondary_cta_url: null,
   hero_image_url: null,
+  hero_slides: [],
   navbar_logo_url: null,
   brand_logo_shape: "original",
   brand_logo_fit: "contain",
@@ -67,6 +68,21 @@ const socialPlatforms = [
 function toNullable(value: string) {
   return value.trim() ? value.trim() : null;
 }
+let heroSlideSequence = 0;
+function newHeroSlide() {
+  return {
+    image_url: "",
+    client_id: globalThis.crypto?.randomUUID?.() ?? `hero-slide-${Date.now()}-${heroSlideSequence++}`,
+  };
+}
+function identifyHeroSlides(settings: LandingSettings): LandingSettings {
+  return {
+    ...settings,
+    hero_slides: (settings.hero_slides ?? []).map((slide) =>
+      slide.client_id ? { ...slide } : { ...slide, client_id: newHeroSlide().client_id },
+    ),
+  };
+}
 function socialLinks(settings: LandingSettings) {
   const configured = (settings.social_links ?? [])
     .filter((item) => item.active && item.url.trim())
@@ -100,8 +116,9 @@ export function LandingSettingsAdmin() {
     }
     void getSettings()
       .then((v) => {
-        setValue(v);
-        setSaved(v);
+        const identified = identifyHeroSlides(v);
+        setValue(identified);
+        setSaved(identified);
       })
       .catch(() => setError("Pengaturan landing page gagal dimuat."))
       .finally(() => setLoading(false));
@@ -124,9 +141,22 @@ export function LandingSettingsAdmin() {
     event.preventDefault();
     setError("");
     setNotice("");
+    if (value.hero_slides.length > 1 && !value.hero_slides[0]?.image_url.trim()) {
+      setError(
+        "Untuk mengosongkan foto kabinet, hapus dulu gambar lama yang tersimpan agar tidak menjadi foto kabinet secara otomatis.",
+      );
+      return;
+    }
     setSaving(true);
     try {
-      const result = await saveSettings(value);
+      const result = identifyHeroSlides(
+        await saveSettings({
+          ...value,
+          hero_slides: value.hero_slides
+            .filter((slide) => slide.image_url.trim())
+            .map(({ image_url }) => ({ image_url })),
+        }),
+      );
       setValue(result);
       setSaved(result);
       setNotice("Perubahan Landing Page berhasil disimpan.");
@@ -234,7 +264,11 @@ export function LandingSettingsAdmin() {
         : null,
     visualLabel: "Gambar hero BEM FMIKOM UNUGHA",
     visualCaption: "Dokumentasi kegiatan dan aktivitas BEM FMIKOM UNUGHA.",
-    imageUrl: value.hero_image_url,
+    imageUrl: value.hero_slides[0]?.image_url ?? value.hero_image_url,
+    slides: value.hero_slides
+      .slice(0, 1)
+      .filter((slide) => slide.image_url.trim())
+      .map((slide) => ({ imageUrl: slide.image_url })),
   };
   const previewContent = {
     demoMode: false,
@@ -327,16 +361,75 @@ export function LandingSettingsAdmin() {
                 {textField("hero_secondary_cta_label", "Label CTA kedua", 80)}
                 {textField("hero_secondary_cta_url", "URL CTA kedua")}
               </div>
-              <MediaUpload
-                id="landing-hero-image"
-                label="Gambar hero"
-                purpose="LANDING_HERO"
-                value={value.hero_image_url ?? ""}
-                onChange={(url) => update("hero_image_url", toNullable(url))}
-                onUploadStateChange={setUploading}
-                disabled={saving || uploading}
-                optional
-              />
+              <section className="grid gap-3" aria-label="Gambar carousel hero">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-semibold text-primary">Gambar Hero</h3>
+                    <p className="text-sm text-muted">
+                      Gambar pertama untuk foto kabinet. Slide berikutnya otomatis berasal dari berita dan
+                      galeri yang memiliki gambar pratinjau. Gambar lama lainnya tetap tersimpan tetapi tidak
+                      ditampilkan di carousel.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={saving || uploading || value.hero_slides.length > 0}
+                    onClick={() => update("hero_slides", [...value.hero_slides, newHeroSlide()])}
+                  >
+                    <Plus aria-hidden="true" className="size-4" /> Tambah foto kabinet
+                  </Button>
+                </div>
+                {value.hero_slides.map((slide, index) => (
+                  <article key={slide.client_id} className="grid gap-2 rounded-lg border border-border p-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-sm font-semibold text-primary">
+                        {index === 0
+                          ? "Foto kabinet (slide pertama)"
+                          : `Gambar lama ${index + 1} (tidak ditampilkan)`}
+                      </p>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={`Hapus gambar slide ${index + 1}`}
+                        disabled={saving || uploading || (index === 0 && value.hero_slides.length > 1)}
+                        onClick={() =>
+                          update(
+                            "hero_slides",
+                            value.hero_slides.filter((_, itemIndex) => itemIndex !== index),
+                          )
+                        }
+                      >
+                        <Trash2 aria-hidden="true" className="size-4 text-danger" />
+                      </Button>
+                    </div>
+                    <MediaUpload
+                      id={`landing-hero-image-${index + 1}`}
+                      label={index === 0 ? "Foto kabinet" : `Gambar lama ${index + 1}`}
+                      purpose="LANDING_HERO"
+                      value={slide.image_url}
+                      onChange={(url) =>
+                        update(
+                          "hero_slides",
+                          value.hero_slides.map((item, itemIndex) =>
+                            itemIndex === index ? { ...item, image_url: url } : item,
+                          ),
+                        )
+                      }
+                      onUploadStateChange={setUploading}
+                      disabled={saving || uploading}
+                      optional
+                    />
+                  </article>
+                ))}
+                {value.hero_slides.length === 0 ? (
+                  <p className="rounded-lg border border-dashed border-border p-4 text-sm text-muted">
+                    Belum ada foto kabinet. Berita dan galeri yang memiliki gambar tetap dapat muncul
+                    otomatis.
+                  </p>
+                ) : null}
+              </section>
             </div>
           )}
           {active === "Tentang BEM" && (
@@ -763,6 +856,10 @@ export function LandingSettingsAdmin() {
                 Tutup
               </Button>
             </div>
+            <p className="px-4 text-sm text-muted">
+              Pratinjau pengaturan hanya menampilkan foto kabinet. Slide berita dan galeri otomatis terlihat
+              di beranda publik setelah disimpan.
+            </p>
             <HeroSection hero={previewContent.hero} demoMode={false} />
             <AboutSection
               about={previewContent.about}

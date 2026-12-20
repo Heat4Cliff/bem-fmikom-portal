@@ -73,7 +73,7 @@ export default async function GalleryDetailPage({ params }: Props) {
                       rel="noopener noreferrer"
                       className="mt-3 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-primary"
                     >
-                      Buka album Google Photos <ArrowUpRight aria-hidden="true" className="size-4" />
+                      Buka album dokumentasi <ArrowUpRight aria-hidden="true" className="size-4" />
                     </a>
                   </div>
                 </article>

@@ -33,12 +33,33 @@ export const onAuthExpired = (listener: (() => void) | null) => {
   onAuthenticationExpired = listener;
 };
 
-const baseURL = (process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080/api/v1").replace(/\/$/, "");
+const configuredBaseURL = (
+  process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8080/api/v1"
+).replace(/\/$/, "");
+
+function getApiBaseURL(): string {
+  if (typeof window === "undefined") return configuredBaseURL;
+  const pageHost = window.location.hostname;
+  if (pageHost !== "127.0.0.1" && pageHost !== "localhost") return configuredBaseURL;
+  try {
+    const parsed = new URL(configuredBaseURL);
+    if (
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") &&
+      parsed.hostname !== pageHost
+    ) {
+      parsed.hostname = pageHost;
+      return parsed.toString().replace(/\/$/, "");
+    }
+  } catch {
+    return configuredBaseURL;
+  }
+  return configuredBaseURL;
+}
 
 export async function apiDownload(path: string): Promise<{ blob: Blob; filename: string }> {
   const perform = async (retried: boolean): Promise<Response> => {
     const token = getMemoryAccessToken();
-    const response = await fetch(`${baseURL}${path}`, {
+    const response = await fetch(`${getApiBaseURL()}${path}`, {
       credentials: "include",
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     });
@@ -84,7 +105,7 @@ async function readEnvelope<T>(response: Response): Promise<Envelope<T>> {
 export function refreshAccessToken(): Promise<string> {
   if (refreshInFlight) return refreshInFlight;
   refreshInFlight = (async () => {
-    const response = await fetch(`${baseURL}/auth/refresh`, {
+    const response = await fetch(`${getApiBaseURL()}/auth/refresh`, {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
@@ -122,7 +143,7 @@ export async function apiRequestEnvelope<T>(
     const token = getMemoryAccessToken();
     const requestHeaders = new Headers(headers);
     if (token) requestHeaders.set("Authorization", `Bearer ${token}`);
-    const response = await fetch(`${baseURL}${path}`, {
+    const response = await fetch(`${getApiBaseURL()}${path}`, {
       ...init,
       body: body === undefined ? undefined : body instanceof FormData ? body : JSON.stringify(body),
       credentials: "include",

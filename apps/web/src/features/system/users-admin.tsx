@@ -4,7 +4,13 @@ import { MoreHorizontal, Plus, Search, ShieldCheck, UserRoundCog } from "lucide-
 import * as React from "react";
 import { AdminPageHeader } from "@/components/admin/admin-page-header";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/overlays";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DropdownMenu,
+} from "@/components/ui/overlays";
 import { Badge, Input, Label, Select } from "@/components/ui/primitives";
 import { Alert } from "@/components/ui/primitives";
 import { getDivisions } from "@/features/organization/api";
@@ -128,18 +134,20 @@ export function UsersAdmin() {
         : current,
     );
   const actions = (item: ManagedUser) => (
-    <details className="relative">
-      <summary
-        aria-label={`Aksi untuk ${item.name}`}
-        className="grid size-10 cursor-pointer list-none place-items-center rounded-md hover:bg-surface-muted focus-visible:outline-2"
-      >
-        <MoreHorizontal className="size-5" />
-      </summary>
-      <div className="absolute right-0 z-10 mt-1 grid min-w-44 rounded-lg border border-border bg-surface p-1 shadow-float">
+    <DropdownMenu
+      trigger={
         <button
           type="button"
-          className="min-h-10 px-3 text-left text-sm hover:bg-surface-muted"
-          onClick={() =>
+          aria-label={`Aksi untuk ${item.name}`}
+          className="grid size-10 place-items-center rounded-md hover:bg-surface-muted focus-visible:outline-2"
+        >
+          <MoreHorizontal className="size-5" />
+        </button>
+      }
+      items={[
+        {
+          label: "Edit pengguna",
+          onSelect: () =>
             setEditor({
               id: item.id,
               name: item.name,
@@ -148,37 +156,29 @@ export function UsersAdmin() {
               division_id: item.division_id ? String(item.division_id) : "",
               status: item.status,
               password: "",
-            })
-          }
-        >
-          Edit pengguna
-        </button>
-        {item.id !== user?.id && (
-          <button
-            type="button"
-            className="min-h-10 px-3 text-left text-sm hover:bg-surface-muted"
-            onClick={() =>
-              void act(
-                () => (item.status === "ACTIVE" ? deactivateUser(item.id) : reactivateUser(item.id)),
-                item.status === "ACTIVE" ? "Pengguna dinonaktifkan." : "Pengguna diaktifkan kembali.",
-              )
-            }
-          >
-            {item.status === "ACTIVE" ? "Nonaktifkan" : "Aktifkan kembali"}
-          </button>
-        )}
-        <button
-          type="button"
-          className="min-h-10 px-3 text-left text-sm hover:bg-surface-muted"
-          onClick={() => {
+            }),
+        },
+        ...(item.id !== user?.id
+          ? [
+              {
+                label: item.status === "ACTIVE" ? "Nonaktifkan" : "Aktifkan kembali",
+                onSelect: () =>
+                  void act(
+                    () => (item.status === "ACTIVE" ? deactivateUser(item.id) : reactivateUser(item.id)),
+                    item.status === "ACTIVE" ? "Pengguna dinonaktifkan." : "Pengguna diaktifkan kembali.",
+                  ),
+              },
+            ]
+          : []),
+        {
+          label: "Reset password",
+          onSelect: () => {
             setResetTarget(item);
             setReset({ password: "", confirm: "" });
-          }}
-        >
-          Reset password
-        </button>
-      </div>
-    </details>
+          },
+        },
+      ]}
+    />
   );
   if (!allowed)
     return (
@@ -482,13 +482,13 @@ export function UsersAdmin() {
               </div>
               {!editor.id && (
                 <div className="grid gap-1.5">
-                  <Label htmlFor="user-temp-password">Password sementara (min. 12 karakter)</Label>
+                  <Label htmlFor="user-temp-password">Password sementara (min. 8 karakter)</Label>
                   <Input
                     id="user-temp-password"
                     type="password"
                     autoComplete="new-password"
                     required
-                    minLength={12}
+                    minLength={8}
                     value={editor.password}
                     onChange={(e) => setEditor({ ...editor, password: e.target.value })}
                   />
@@ -531,7 +531,7 @@ export function UsersAdmin() {
                 id="reset-password"
                 type="password"
                 autoComplete="new-password"
-                minLength={12}
+                minLength={8}
                 required
                 value={reset.password}
                 onChange={(e) => setReset({ ...reset, password: e.target.value })}
@@ -543,7 +543,7 @@ export function UsersAdmin() {
                 id="reset-confirm"
                 type="password"
                 autoComplete="new-password"
-                minLength={12}
+                minLength={8}
                 required
                 value={reset.confirm}
                 onChange={(e) => setReset({ ...reset, confirm: e.target.value })}

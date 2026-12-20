@@ -5,8 +5,10 @@ import { MediaImage } from "@/components/ui/media-image";
 import { BlurText } from "@/components/react-bits/blur-text";
 import { FadeContent } from "@/components/react-bits/fade-content";
 import type { LandingHero } from "../types";
+import { HeroCarousel } from "./hero-carousel";
 
 export function HeroSection({ hero, demoMode }: { hero: LandingHero; demoMode: boolean }) {
+  const slides = hero.slides?.filter((slide) => slide.imageUrl) ?? [];
   return (
     <>
       {demoMode ? (
@@ -51,9 +53,15 @@ export function HeroSection({ hero, demoMode }: { hero: LandingHero; demoMode: b
             <figure
               aria-label={hero.visualLabel}
               data-testid="public-hero-art"
-              className="public-hero-art relative isolate aspect-[4/3] w-full min-w-0 overflow-hidden rounded-2xl border border-primary/20 shadow-card sm:aspect-[16/10] sm:min-h-64"
+              className={`relative isolate w-full min-w-0 ${slides.length > 1 ? "" : "public-hero-art aspect-[4/3] overflow-hidden rounded-2xl border border-primary/20 shadow-card sm:aspect-[16/10] sm:min-h-64"}`}
             >
-              {hero.imageUrl ? (
+              {slides.length > 1 ? (
+                <HeroCarousel
+                  slides={slides}
+                  visualLabel={hero.visualLabel}
+                  visualCaption={hero.visualCaption}
+                />
+              ) : hero.imageUrl ? (
                 <>
                   <MediaImage
                     value={hero.imageUrl}
@@ -88,7 +96,7 @@ export function HeroSection({ hero, demoMode }: { hero: LandingHero; demoMode: b
                   </p>
                 </div>
               )}
-              {hero.imageUrl ? (
+              {slides.length <= 1 && hero.imageUrl ? (
                 <figcaption className="absolute inset-x-3 bottom-3 rounded-xl border border-border/80 bg-surface/95 p-4 shadow-raised backdrop-blur-sm sm:inset-x-6 sm:bottom-6 sm:p-5">
                   <div className="flex items-start gap-3">
                     <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary">
@@ -96,10 +104,10 @@ export function HeroSection({ hero, demoMode }: { hero: LandingHero; demoMode: b
                     </span>
                     <div className="min-w-0">
                       <p className="text-[10px] font-bold uppercase tracking-[0.15em] text-primary sm:text-xs">
-                        BEM FMIKOM · UNUGHA
+                        {slides[0]?.label ?? "BEM FMIKOM · UNUGHA"}
                       </p>
                       <p className="mt-1 text-xs leading-5 text-muted sm:text-sm sm:leading-6">
-                        {hero.visualCaption}
+                        {slides[0]?.caption ?? hero.visualCaption}
                       </p>
                     </div>
                   </div>

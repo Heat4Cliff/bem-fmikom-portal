@@ -9,12 +9,22 @@ const securityHeaders: Record<string, string> = {
 };
 
 function contentSecurityPolicy(nonce: string) {
-  const apiOrigin = process.env.NEXT_PUBLIC_API_BASE_URL
-    ? new URL(process.env.NEXT_PUBLIC_API_BASE_URL).origin
-    : "'self'";
-  const connectSources = apiOrigin === "'self'" ? "'self'" : `'self' ${apiOrigin}`;
-  const imageSources =
-    apiOrigin === "'self'" ? "'self' data: blob: https:" : `'self' data: blob: https: ${apiOrigin}`;
+  const rawApiBase = process.env.NEXT_PUBLIC_API_BASE_URL;
+  let apiOrigins: string[] = [];
+  if (rawApiBase) {
+    const parsed = new URL(rawApiBase);
+    apiOrigins = [parsed.origin];
+    if (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") {
+      const alt = new URL(parsed.origin);
+      alt.hostname = parsed.hostname === "localhost" ? "127.0.0.1" : "localhost";
+      if (!apiOrigins.includes(alt.origin)) apiOrigins.push(alt.origin);
+    }
+  }
+  const extraOrigins = apiOrigins.join(" ");
+  const connectSources = extraOrigins ? `'self' ${extraOrigins}` : "'self'";
+  const imageSources = extraOrigins
+    ? `'self' data: blob: https: ${extraOrigins}`
+    : "'self' data: blob: https:";
 
   return [
     "default-src 'self'",

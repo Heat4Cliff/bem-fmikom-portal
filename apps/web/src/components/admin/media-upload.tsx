@@ -7,6 +7,7 @@ import { apiRequest } from "@/lib/api/client";
 import { resolveMediaUrl } from "@/lib/media/resolve-media-url";
 import { FadeContent } from "@/components/react-bits/fade-content";
 import { ActionGroup } from "@/components/ui/primitives";
+import { resizeUploadImage } from "./resize-upload-image";
 
 export type MediaPurpose =
   | "ARTICLE_COVER"
@@ -94,10 +95,23 @@ export function MediaUpload({
     setSize(file.size);
     setBusy(true);
     onUploadStateChange?.(true);
-    const body = new FormData();
-    body.set("purpose", purpose);
-    body.set("file", file);
-    void apiRequest<UploadedMedia>("/admin/media", { method: "POST", body })
+    const upload = (candidate: File) => {
+      const body = new FormData();
+      body.set("purpose", purpose);
+      body.set("file", candidate);
+      return apiRequest<UploadedMedia>("/admin/media", { method: "POST", body });
+    };
+    void upload(file)
+      .catch(async (uploadError: unknown) => {
+        if (
+          typeof uploadError !== "object" ||
+          uploadError === null ||
+          !("code" in uploadError) ||
+          uploadError.code !== "MEDIA_DIMENSIONS_INVALID"
+        )
+          throw uploadError;
+        return upload(await resizeUploadImage(file));
+      })
       .then((media) => {
         onChange(resolveMediaUrl(media.public_url) ?? "");
         setExternalURL(false);
@@ -259,7 +273,10 @@ export function MediaUpload({
             Pilih gambar
           </button>
           <p className="text-xs text-muted">JPG, PNG, WebP, GIF, TIFF, BMP · Maks. 5 MiB</p>
-          <p className="text-xs text-muted">TIFF dan BMP akan dioptimalkan otomatis untuk web.</p>
+          <p className="text-xs text-muted">
+            Foto JPG, PNG, dan WebP berdimensi besar dapat diperkecil otomatis. TIFF dan BMP dioptimalkan
+            untuk web.
+          </p>
           {optional ? (
             <button
               type="button"

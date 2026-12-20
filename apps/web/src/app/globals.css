@@ -257,6 +257,33 @@
   --shadow-floating: 0 10px 15px -3px rgb(31 48 44 / 8%), 0 4px 6px -4px rgb(31 48 44 / 4%);
 }
 
+.hero-depth-card {
+  transform-origin: center right;
+}
+.hero-depth-card[data-depth="0"] {
+  z-index: 3;
+  opacity: 1;
+  transform: translate3d(0, 0, 0) rotateY(0deg) scale(1);
+}
+.hero-depth-card[data-depth="1"] {
+  z-index: 2;
+  opacity: 0.76;
+  transform: translate3d(16%, 0, -100px) rotateY(-5deg) scale(0.965);
+  pointer-events: none;
+}
+.hero-depth-card[data-depth="2"] {
+  z-index: 1;
+  opacity: 0.52;
+  transform: translate3d(32%, 0, -200px) rotateY(-10deg) scale(0.93);
+  pointer-events: none;
+}
+.hero-depth-card[data-depth="hidden"] {
+  z-index: 0;
+  opacity: 0;
+  transform: translate3d(48%, 0, -300px) rotateY(-15deg) scale(0.895);
+  pointer-events: none;
+}
+
 .public-hero-art {
   background-image:
     radial-gradient(

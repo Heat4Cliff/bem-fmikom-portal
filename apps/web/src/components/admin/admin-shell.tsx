@@ -30,6 +30,7 @@ import type { AdminNavigationContext, AdminRole, AuthUser } from "@/types/auth";
 import { ThemeSwitcher } from "@/components/ui/theme-switcher";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { useBranding } from "@/features/content/branding-context";
+import { useNotifications } from "@/features/notifications/use-notifications";
 
 const navGroups = [
   { title: "OVERVIEW", items: [{ label: "Dashboard", href: "/admin", icon: LayoutDashboard }] },
@@ -169,6 +170,7 @@ export function AdminTopbar({
   const branding = useBranding();
   const divisionName = user.division?.name.trim();
   const divisionScope = divisionName ? `Scope: ${divisionName}` : "Scope divisi tidak tersedia";
+  const { unread } = useNotifications(user.id);
 
   return (
     <header className="relative z-30 flex min-h-[4.5rem] items-center justify-between border-b border-border/70 bg-surface px-4 py-2 md:px-6 lg:sticky lg:top-0 lg:h-[4.5rem] lg:py-0">
@@ -212,13 +214,16 @@ export function AdminTopbar({
           <ShieldCheck aria-hidden="true" className="size-3.5 text-primary" />
           Preview fondasi
         </span>
-        <span
-          aria-hidden="true"
-          className="relative hidden size-9 place-items-center rounded-md text-muted sm:grid"
+        <Link
+          href="/admin/notifikasi"
+          aria-label={unread ? `Notifikasi, ${unread} aktivitas baru` : "Notifikasi"}
+          className="relative grid size-10 shrink-0 place-items-center rounded-md text-muted hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-primary"
         >
-          <Bell className="size-[18px]" />
-          <span className="absolute right-2 top-2 size-1.5 rounded-full bg-secondary" />
-        </span>
+          <Bell aria-hidden="true" className="size-[18px]" />
+          {unread > 0 && (
+            <span aria-hidden="true" className="absolute right-2 top-2 size-2 rounded-full bg-secondary" />
+          )}
+        </Link>
         <span className="hidden h-8 w-px bg-border sm:block" />
         <div className="flex items-center gap-2">
           <span className="hidden text-right leading-tight sm:block">

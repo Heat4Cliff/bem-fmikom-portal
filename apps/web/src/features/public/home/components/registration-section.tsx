@@ -17,7 +17,7 @@ export function RegistrationSection({
         <SectionHeading
           eyebrow="Peluang berpartisipasi"
           title="Pendaftaran"
-          description="Informasi pendaftaran yang sedang dibuka akan ditampilkan di sini."
+          description="Informasi pendaftaran yang dibuka dan yang akan datang ditampilkan di sini."
         />
         {demoMode ? (
           <p className="mb-4 text-xs font-semibold text-warning-foreground">
@@ -65,11 +65,12 @@ export function RegistrationSection({
                     <Link
                       href={
                         registration.slug
-                          ? `/pendaftaran/${encodeURIComponent(registration.slug)}/form`
+                          ? `/pendaftaran/${encodeURIComponent(registration.slug)}${registration.status === "DIBUKA" ? "/form" : ""}`
                           : "/pendaftaran"
                       }
                     >
-                      Daftar sekarang <ArrowRight aria-hidden="true" className="size-4" />
+                      {registration.status === "DIBUKA" ? "Daftar sekarang" : "Lihat informasi"}{" "}
+                      <ArrowRight aria-hidden="true" className="size-4" />
                     </Link>
                   </Button>
                 </div>

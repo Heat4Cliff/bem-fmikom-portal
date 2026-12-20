@@ -965,7 +965,7 @@ func (s *ContentService) SaveGalleryItem(ctx context.Context, user domain.User, 
 		return GalleryItem{}, invalidContentField("description", "Deskripsi terlalu panjang.")
 	}
 	if validateHTTPS(input.GooglePhotosURL) != nil {
-		return GalleryItem{}, invalidContentField("google_photos_url", "Tautan album harus berupa URL HTTPS yang valid.")
+		return GalleryItem{}, invalidContentField("google_photos_url", "Tautan album cloud harus berupa URL HTTPS yang valid.")
 	}
 	preview, err := s.normalizeImageReference(ctx, input.PreviewImageURL, MediaGalleryPreview, "preview_image_url")
 	if err != nil {

@@ -9,8 +9,8 @@ import (
 )
 
 func ValidatePassword(password string) error {
-	if utf8.RuneCountInString(password) < 12 {
-		return fmt.Errorf("password must contain at least 12 characters")
+	if utf8.RuneCountInString(password) < 8 {
+		return fmt.Errorf("password must contain at least 8 characters")
 	}
 	if len(password) > 72 {
 		return fmt.Errorf("password must not exceed 72 bytes")

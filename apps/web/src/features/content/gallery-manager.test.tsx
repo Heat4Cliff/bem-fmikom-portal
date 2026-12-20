@@ -154,15 +154,25 @@ describe("GalleryManager master-detail workflow", () => {
       );
     expect(activeCategory).toHaveTextContent(/Workshop UI\/UX/);
     expect(activeCategory).toHaveTextContent("1 dokumentasi");
-    expect(screen.getByRole("link", { name: /Buka album.*photos\.app\.goo\.gl/ })).toHaveTextContent(
-      "Google Photos",
-    );
+    expect(
+      screen.getByRole("link", { name: "Buka album Dokumentasi Sesi Pertama di Google Photos" }),
+    ).toHaveTextContent("Google Photos");
     expect(screen.queryByText("https://photos.app.goo.gl/workshop-album-2026")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Simpan kategori" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Simpan item" })).not.toBeInTheDocument();
     const itemList = screen.getByRole("list", { name: "Dokumentasi Workshop UI/UX" });
     expect(within(itemList).getByText("Urutan 1")).toBeInTheDocument();
     expect(itemList).toHaveClass("md:grid-cols-2");
+  });
+
+  it("recognizes iCloud album links as an external cloud provider", async () => {
+    items = [{ ...itemSeed[0], google_photos_url: "https://www.icloud.com/sharedalbum/#ABC123" }];
+
+    render(<GalleryManager />);
+
+    expect(
+      await screen.findByRole("link", { name: "Buka album Dokumentasi Sesi Pertama di iCloud Photos" }),
+    ).toHaveAttribute("href", "https://www.icloud.com/sharedalbum/#ABC123");
   });
 
   it("creates categories in a dialog using human-readable period and division selectors", async () => {
@@ -202,7 +212,7 @@ describe("GalleryManager master-detail workflow", () => {
     fireEvent.change(within(dialog).getByLabelText("Judul item"), {
       target: { value: "Dokumentasi Workshop" },
     });
-    fireEvent.change(within(dialog).getByLabelText(/Tautan album Google Photos/), {
+    fireEvent.change(within(dialog).getByLabelText(/Tautan album cloud/), {
       target: { value: "https://photos.app.goo.gl/new-workshop" },
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Simulasikan unggah pratinjau" }));
@@ -270,6 +280,6 @@ describe("GalleryManager master-detail workflow", () => {
     render(<GalleryManager />);
     expect(await screen.findByText("Belum ada dokumentasi pada kategori ini.")).toBeVisible();
     expect(screen.getAllByRole("button", { name: "Tambah Dokumentasi" }).length).toBeGreaterThan(0);
-    expect(screen.queryByLabelText("Tautan album Google Photos")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Tautan album cloud")).not.toBeInTheDocument();
   });
 });

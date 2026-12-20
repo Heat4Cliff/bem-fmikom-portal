@@ -47,3 +47,5 @@ jobs:
       - name: Check high-severity Go security issues
         run: go -C apps/api run github.com/securego/gosec/v2/cmd/gosec@v2.29.0 -severity high -confidence high ./...
       - run: pnpm verify
+      - name: Test database integration
+        run: pnpm api:integration

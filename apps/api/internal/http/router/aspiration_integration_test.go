@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"database/sql"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -72,6 +73,39 @@ func runAspirationIntegration(t *testing.T, ctx context.Context, db *sql.DB, eng
 		t.Fatalf("anonymous aspiration submission=%d %s", anonymous.Code, anonymous.Body.String())
 	}
 	anonymousID := responseID(t, anonymous.Body.String())
+	if response := contentRequest(engine, http.MethodGet, "/api/v1/admin/notifications", "", ""); response.Code != http.StatusUnauthorized {
+		t.Fatalf("notifications require authentication: %d", response.Code)
+	}
+	for _, tc := range []struct {
+		token                  string
+		expectedID, excludedID int64
+	}{{kepalaAToken, identifiedID, anonymousID}, {kepalaBToken, anonymousID, identifiedID}} {
+		response := contentRequest(engine, http.MethodGet, "/api/v1/admin/notifications", "", tc.token)
+		var payload struct {
+			Data []struct {
+				Kind string `json:"kind"`
+				ID   int64  `json:"id"`
+			} `json:"data"`
+		}
+		if response.Code != http.StatusOK || json.Unmarshal(response.Body.Bytes(), &payload) != nil {
+			t.Fatalf("notifications: %d %s", response.Code, response.Body.String())
+		}
+		found := false
+		for _, item := range payload.Data {
+			if item.Kind == "aspiration" && item.ID == tc.expectedID {
+				found = true
+			}
+			if item.Kind == "aspiration" && item.ID == tc.excludedID {
+				t.Fatal("notifications leaked another division")
+			}
+		}
+		if !found {
+			t.Fatal("authorized aspiration missing from notifications")
+		}
+		if strings.Contains(response.Body.String(), "ASPIRATION-PII-") || strings.Contains(response.Body.String(), "ASPIRATION-ANON-") {
+			t.Fatal("notifications leaked private aspiration data")
+		}
+	}
 	for _, private := range []string{"ASPIRATION-ANON-NAME", "ASPIRATION-ANON-NIM", "anon-secret@example.test", "ASPIRATION-ANON-MESSAGE"} {
 		if strings.Contains(anonymous.Body.String(), private) {
 			t.Fatalf("anonymous receipt leaked submitted identity/content %q: %s", private, anonymous.Body.String())

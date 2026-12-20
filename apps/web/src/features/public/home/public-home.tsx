@@ -8,10 +8,19 @@ import { OrganizationSection } from "./components/organization-section";
 import { RegistrationSection } from "./components/registration-section";
 import type { LandingPageContent } from "./types";
 import { FadeContent } from "@/components/react-bits/fade-content";
+import { RecentUpdatesPopup } from "./components/recent-updates-popup";
+import type { RecentUpdate } from "./data/recent-updates";
 
-export function PublicHome({ content }: { content: LandingPageContent }) {
+export function PublicHome({
+  content,
+  recentUpdates = [],
+}: {
+  content: LandingPageContent;
+  recentUpdates?: RecentUpdate[];
+}) {
   return (
     <div className="flex flex-col">
+      <RecentUpdatesPopup updates={recentUpdates} />
       <HeroSection hero={content.hero} demoMode={content.demoMode} />
       <DemoStatistics items={content.statistics} />
       <FadeContent>

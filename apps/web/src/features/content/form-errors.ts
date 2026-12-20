@@ -9,7 +9,7 @@ const fieldLabels: Record<string, string> = {
   end_at: "Tanggal selesai",
   description: "Deskripsi",
   category_id: "Kategori",
-  google_photos_url: "Tautan album Google Photos",
+  google_photos_url: "Tautan album cloud",
   preview_image_url: "Gambar pratinjau",
   event_date: "Tanggal kegiatan",
 };

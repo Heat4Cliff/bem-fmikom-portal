@@ -52,7 +52,7 @@ pnpm db:up
 pnpm api:migrate:up
 ```
 
-Create the first `SUPER_ADMIN`. The password is entered twice without terminal echo and must be at least 12 characters and no more than 72 bytes.
+Create the first `SUPER_ADMIN`. The password is entered twice without terminal echo and must be at least 8 characters and no more than 72 bytes. For production, use a longer, unique password.
 
 ```powershell
 pnpm api:create-admin -name "Admin BEM" -email admin@bem.unugha.ac.id
@@ -188,7 +188,7 @@ Public announcement archive visibility for scheduled/expired entries still needs
 
 - The public and admin UI share configurable branding and a multi-theme presentation. Public organization assets, cabinet identity, social links, and Hero documentation media are managed through landing settings.
 - The dedicated `/tentang` page shows a centered cabinet identity followed by organization details, vision, and mission.
-- The current source includes migrations 00012–00013 for brand identity and presentation controls. Deploy the frontend and backend independently using their included README and `.env.example` files, alongside the release notes.
+- The current source includes migrations through 00014, including the hero carousel. The v1.0.1 handoff describes historical standalone packages; build the current monorepo release and follow `docs/codex/PHASE_12_DEPLOYMENT_RUNBOOK.md` instead.
 - The campus deployment operator provisions production database, DNS/TLS, durable storage, secrets, backups, monitoring, and post-deployment UAT. No production deployment or credential is included in the handoff.
 
 ## Production security notes (Phase 10)

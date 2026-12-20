@@ -29,7 +29,7 @@ func run() error {
 	if *name == "" || *email == "" || !term.IsTerminal(int(os.Stdin.Fd())) {
 		return fmt.Errorf("usage: go run ./cmd/create-admin -name \"Admin BEM\" -email admin@example.org (interactive terminal required)")
 	}
-	fmt.Fprint(os.Stderr, "Password (minimum 12 characters): ")
+	fmt.Fprint(os.Stderr, "Password (minimum 8 characters): ")
 	password, err := term.ReadPassword(int(os.Stdin.Fd()))
 	fmt.Fprintln(os.Stderr)
 	if err != nil {

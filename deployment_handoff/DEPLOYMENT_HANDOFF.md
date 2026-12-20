@@ -1,5 +1,7 @@
 # BEM FMIKOM UNUGHA — Campus Deployment Handoff v1.0.1
 
+> Historical handoff: the standalone frontend/backend packages and ZIP files described below are not present in this checkout and do not include the current hero carousel migration. Use the monorepo and `docs/codex/PHASE_12_DEPLOYMENT_RUNBOOK.md` for the current release. The current migration sequence reaches `00014_landing_hero_slides.sql`. Build new artifacts from the verified release commit; do not deploy the old v1.0.1 packages.
+
 The frontend and backend are standalone packages that can be installed and deployed independently. This handoff contains no production deployment, production credentials, database, or runtime uploads.
 
 ## Packages

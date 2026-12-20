@@ -12,6 +12,7 @@ const settings = {
   hero_secondary_cta_label: null,
   hero_secondary_cta_url: null,
   hero_image_url: null,
+  hero_slides: [],
   navbar_logo_url: null,
   brand_logo_shape: "original" as const,
   brand_logo_fit: "contain" as const,
